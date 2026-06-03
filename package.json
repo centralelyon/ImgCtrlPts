@@ -1,0 +1,15 @@
+{
+  "name": "imgctrlpts-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ImgCtrlPts image control point and image warping helpers.",
+  "type": "module",
+  "workspaces": [
+    "packages/javascript"
+  ],
+  "scripts": {
+    "test": "npm run test --workspace packages/javascript",
+    "test:js": "npm run test --workspace packages/javascript"
+  },
+  "license": "MIT"
+}

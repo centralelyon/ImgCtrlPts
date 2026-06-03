@@ -1,0 +1,41 @@
+{
+  "name": "imgctrlpts",
+  "version": "0.1.0",
+  "description": "ImgCtrlPts: pan, zoom, annotate, and warp images with editable control points.",
+  "type": "module",
+  "main": "./ImgCtrlPts.js",
+  "module": "./ImgCtrlPts.js",
+  "browser": "./ImgCtrlPts.js",
+  "exports": {
+    ".": {
+      "import": "./ImgCtrlPts.js",
+      "default": "./ImgCtrlPts.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "ImgCtrlPts.js",
+    "img-control-points.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test && node --input-type=module -e \"const entry = await import('./ImgCtrlPts.js'); const alias = await import('./index.js'); if (entry.default !== entry.ImgCtrlPts) throw new Error('Missing ImgCtrlPts default export'); if (typeof entry.ImgCtrlPts.createImageControlPoints !== 'function') throw new Error('Missing ImgCtrlPts.createImageControlPoints export'); if (typeof entry.createWarpingWorkspace !== 'function') throw new Error('Missing createWarpingWorkspace export'); if (alias.default !== entry.default) throw new Error('index.js default does not re-export ImgCtrlPts.js'); console.log('ImgCtrlPts exports OK');\""
+  },
+  "keywords": [
+    "ImgCtrlPts",
+    "image",
+    "control-points",
+    "annotation",
+    "homography",
+    "warping",
+    "observable"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/centralelyon/ImgCtrlPts.git",
+    "directory": "packages/javascript"
+  }
+}
