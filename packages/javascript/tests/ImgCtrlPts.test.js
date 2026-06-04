@@ -34,6 +34,12 @@ test("reads intrinsic size from image-like values", () => {
   assert.equal(intrinsicHeight(image), 360);
 });
 
+test("falls back to element size when video metadata dimensions are not ready", () => {
+  const video = { videoWidth: 0, videoHeight: 0, width: 800, height: 450 };
+  assert.equal(intrinsicWidth(video), 800);
+  assert.equal(intrinsicHeight(video), 450);
+});
+
 test("converts percentage points to pixels and back", () => {
   const image = { width: 800, height: 400 };
 

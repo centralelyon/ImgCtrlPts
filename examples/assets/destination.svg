@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <rect width="960" height="540" fill="#eef2f7"/>
+  <rect x="96" y="72" width="768" height="396" rx="4" fill="#44b7df" stroke="#0f5268" stroke-width="8"/>
+  <path d="M96 121 H864 M96 171 H864 M96 220 H864 M96 270 H864 M96 319 H864 M96 369 H864 M96 418 H864" stroke="#e8f8ff" stroke-width="4" opacity="0.88"/>
+  <path d="M480 72 V468" stroke="#f4d35e" stroke-width="6" opacity="0.92"/>
+  <path d="M96 72 V468 M864 72 V468" stroke="#d62828" stroke-width="6" opacity="0.92"/>
+  <circle cx="96" cy="468" r="10" fill="#111827"/>
+  <circle cx="864" cy="468" r="10" fill="#111827"/>
+  <circle cx="864" cy="72" r="10" fill="#111827"/>
+  <circle cx="96" cy="72" r="10" fill="#111827"/>
+  <rect x="36" y="36" width="196" height="52" rx="6" fill="#ffffff" opacity="0.88"/>
+  <text x="56" y="69" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#172033">destination</text>
+</svg>

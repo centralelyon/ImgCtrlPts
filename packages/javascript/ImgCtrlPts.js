@@ -18,6 +18,8 @@ const DEFAULT_THEME = {
   point: "#111827",
   selectedPoint: "#dc2626",
   pointLabel: "#ffffff",
+  tooltipFill: "rgba(17, 24, 39, 0.92)",
+  tooltipText: "#ffffff",
   annotationFill: "rgba(17, 24, 39, 0.84)",
   annotationText: "#ffffff",
   grid: "rgba(0, 145, 201, 0.42)",
@@ -41,9 +43,21 @@ export function createImageControlPoints(config = {}) {
   const padding = clamp(finiteOr(config.padding, 0.1), 0, 0.45);
   const theme = { ...DEFAULT_THEME, ...(config.theme ?? {}) };
   const label = normalizeLabel(config.label);
+  const tooltip = normalizeTooltip(config.tooltip);
+  const segments = normalizeSegments(config.segments ?? config.links ?? config.bones);
+  const drawMode = config.drawMode ?? config.mode;
   const zoomEnabled = config.zoom !== false;
   const optimized = config.optimize ?? config.optmize ?? true;
   const backgroundEnabled = config.background !== false;
+  const polygonEnabled = drawMode === "polygon"
+    ? true
+    : drawMode === "points" || drawMode === "segments"
+      ? false
+      : config.polygon !== false && segments.length === 0;
+  const segmentsEnabled = drawMode === "points" ? false : segments.length > 0;
+  const maskEnabled = config.mask ?? polygonEnabled;
+  const segmentColor = config.segmentColor ?? config.strokeColor ?? theme.polygon;
+  const segmentWidth = finiteOr(config.segmentWidth ?? config.strokeWidth, 2.5);
   const addPointOnDoubleClick = config.addPointOnDoubleClick !== false;
   const clampToImage = config.clampToImage !== false;
   const minPoints = finiteOr(config.minPoints, 0);
@@ -52,6 +66,7 @@ export function createImageControlPoints(config = {}) {
     points: normalizePoints(config.value, DEFAULT_POINTS),
     annotations: normalizeAnnotations(config.annotations),
     selectedIndex: -1,
+    hoverIndex: -1,
     interaction: null,
     transform: initialTransform(imageSize, viewWidth, viewHeight, padding),
     drawFrame: null,
@@ -80,13 +95,27 @@ export function createImageControlPoints(config = {}) {
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
-    drawImageWithMask(context, image, state, imageSize, theme, viewWidth, viewHeight);
+    drawImageWithMask(context, image, state, imageSize, theme, viewWidth, viewHeight, maskEnabled);
     if (backgroundEnabled) {
       drawGrid(context, state.transform, viewWidth, viewHeight, theme.grid);
     }
     drawBackground(context, viewWidth, viewHeight, theme.background);
     context.globalCompositeOperation = "source-over";
-    drawPolygonAndPoints(context, state, imageSize, radius, label, theme);
+    drawPolygonAndPoints(
+      context,
+      state,
+      imageSize,
+      radius,
+      label,
+      tooltip,
+      theme,
+      polygonEnabled,
+      segmentsEnabled ? segments : [],
+      segmentColor,
+      segmentWidth,
+      viewWidth,
+      viewHeight
+    );
     drawAnnotations(context, state.annotations, imageSize, state.transform, theme);
   }
 
@@ -196,6 +225,17 @@ export function createImageControlPoints(config = {}) {
     return setTransform(initialTransform(imageSize, viewWidth, viewHeight, padding));
   }
 
+  function updateHover(local) {
+    const nextHover = nearestPointIndex(local, state.points, imageSize, state.transform, hitRadius);
+    if (nextHover !== state.hoverIndex) {
+      state.hoverIndex = nextHover;
+      canvas.title = nextHover >= 0 && tooltip
+        ? tooltip(nextHover, state.points[nextHover])
+        : "";
+      requestDraw();
+    }
+  }
+
   function getPointsPx() {
     return state.points.map((point) => pctToPx(point, imageSize));
   }
@@ -251,11 +291,12 @@ export function createImageControlPoints(config = {}) {
   });
 
   canvas.addEventListener("pointermove", (event) => {
+    const local = eventPoint(event, canvas, pixelRatio);
+
     if (state.interaction == null) {
+      updateHover(local);
       return;
     }
-
-    const local = eventPoint(event, canvas, pixelRatio);
 
     if (state.interaction.type === "point") {
       const imagePoint = viewToImage(local, state.transform);
@@ -289,6 +330,17 @@ export function createImageControlPoints(config = {}) {
 
   canvas.addEventListener("pointercancel", () => {
     state.interaction = null;
+    state.hoverIndex = -1;
+    canvas.title = "";
+    requestDraw();
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    if (state.interaction == null && state.hoverIndex !== -1) {
+      state.hoverIndex = -1;
+      canvas.title = "";
+      requestDraw();
+    }
   });
 
   canvas.addEventListener("dblclick", (event) => {
@@ -790,18 +842,22 @@ function panel(child, name) {
   return wrapper;
 }
 
-function drawImageWithMask(context, image, state, imageSize, theme, width, height) {
+function drawImageWithMask(context, image, state, imageSize, theme, width, height, maskEnabled) {
   const imagePoints = state.points.map((point) => pctToPx(point, imageSize));
 
   context.save();
-  context.globalCompositeOperation = "source-over";
-  context.fillStyle = theme.imageOverlay;
-  context.fillRect(0, 0, width, height);
-
   context.translate(state.transform.x, state.transform.y);
   context.scale(state.transform.k, state.transform.k);
 
-  if (imagePoints.length >= 3) {
+  if (maskEnabled && imagePoints.length >= 3) {
+    context.restore();
+    context.save();
+    context.globalCompositeOperation = "source-over";
+    context.fillStyle = theme.imageOverlay;
+    context.fillRect(0, 0, width, height);
+    context.translate(state.transform.x, state.transform.y);
+    context.scale(state.transform.k, state.transform.k);
+
     context.globalCompositeOperation = "destination-out";
     context.beginPath();
     for (const [index, point] of imagePoints.entries()) {
@@ -877,7 +933,21 @@ function drawGrid(context, transform, width, height, color) {
   context.restore();
 }
 
-function drawPolygonAndPoints(context, state, imageSize, radius, label, theme) {
+function drawPolygonAndPoints(
+  context,
+  state,
+  imageSize,
+  radius,
+  label,
+  tooltip,
+  theme,
+  polygonEnabled,
+  segments,
+  segmentColor,
+  segmentWidth,
+  viewportWidth,
+  viewportHeight
+) {
   const viewPoints = state.points.map((point) => imageToView(pctToPx(point, imageSize), state.transform));
 
   context.save();
@@ -885,7 +955,27 @@ function drawPolygonAndPoints(context, state, imageSize, radius, label, theme) {
   context.strokeStyle = theme.polygon;
   context.fillStyle = theme.point;
 
-  if (viewPoints.length >= 2) {
+  if (segments.length > 0) {
+    context.strokeStyle = segmentColor;
+    context.lineWidth = segmentWidth;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    for (const [source, target] of segments) {
+      const a = viewPoints[source];
+      const b = viewPoints[target];
+      if (a == null || b == null) {
+        continue;
+      }
+      context.beginPath();
+      context.moveTo(a.x, a.y);
+      context.lineTo(b.x, b.y);
+      context.stroke();
+    }
+  }
+
+  if (polygonEnabled && viewPoints.length >= 2) {
+    context.strokeStyle = theme.polygon;
+    context.lineWidth = 1.5;
     context.beginPath();
     for (const [index, point] of viewPoints.entries()) {
       if (index === 0) {
@@ -920,6 +1010,50 @@ function drawPolygonAndPoints(context, state, imageSize, radius, label, theme) {
     }
   }
 
+  if (tooltip && state.hoverIndex >= 0 && viewPoints[state.hoverIndex]) {
+    drawTooltip(
+      context,
+      viewPoints[state.hoverIndex],
+      tooltip(state.hoverIndex, state.points[state.hoverIndex]),
+      theme,
+      viewportWidth,
+      viewportHeight
+    );
+  }
+
+  context.restore();
+}
+
+function drawTooltip(context, point, text, theme, viewportWidth, viewportHeight) {
+  const lines = String(text ?? "").split("\n").filter((line) => line.length > 0);
+  if (lines.length === 0) {
+    return;
+  }
+
+  const paddingX = 8;
+  const paddingY = 6;
+  const lineHeight = 16;
+  context.save();
+  context.font = "12px system-ui, sans-serif";
+  const width = Math.max(...lines.map((line) => context.measureText(line).width)) + paddingX * 2;
+  const height = lines.length * lineHeight + paddingY * 2;
+  const maxX = Math.max(8, viewportWidth - width - 8);
+  const x = clamp(point.x + 12, 8, maxX);
+  const preferredY = point.y - height - 12;
+  const fallbackY = point.y + 12;
+  const maxY = Math.max(8, viewportHeight - height - 8);
+  const y = preferredY >= 8
+    ? preferredY
+    : clamp(fallbackY, 8, maxY);
+  roundRect(context, x, y, width, height, 5);
+  context.fillStyle = theme.tooltipFill;
+  context.fill();
+  context.fillStyle = theme.tooltipText;
+  context.textAlign = "left";
+  context.textBaseline = "top";
+  for (const [index, line] of lines.entries()) {
+    context.fillText(line, x + paddingX, y + paddingY + index * lineHeight);
+  }
   context.restore();
 }
 
@@ -1052,7 +1186,7 @@ function clampPercentPoint(point) {
 }
 
 function normalizeLabel(label) {
-  if (label === false || label == null) {
+  if (label === false) {
     return false;
   }
 
@@ -1060,7 +1194,60 @@ function normalizeLabel(label) {
     return label;
   }
 
+  if (Array.isArray(label)) {
+    return (index) => label[index] ?? index + 1;
+  }
+
   return (index) => index + 1;
+}
+
+function normalizeTooltip(tooltip) {
+  if (tooltip === false || tooltip == null) {
+    return false;
+  }
+
+  if (typeof tooltip === "function") {
+    return tooltip;
+  }
+
+  if (Array.isArray(tooltip)) {
+    return (index) => tooltip[index] ?? String(index + 1);
+  }
+
+  if (tooltip === true) {
+    return (index) => String(index + 1);
+  }
+
+  return () => String(tooltip);
+}
+
+function normalizeSegments(value) {
+  if (value == null) {
+    return [];
+  }
+
+  if (!Array.isArray(value)) {
+    throw new TypeError("segments must be an array.");
+  }
+
+  return value.map((segment, index) => {
+    const source = Number(
+      Array.isArray(segment)
+        ? segment[0]
+        : segment.source ?? segment.from ?? segment.a ?? segment.start
+    );
+    const target = Number(
+      Array.isArray(segment)
+        ? segment[1]
+        : segment.target ?? segment.to ?? segment.b ?? segment.end
+    );
+
+    if (!Number.isInteger(source) || source < 0 || !Number.isInteger(target) || target < 0) {
+      throw new TypeError(`segments[${index}] must contain non-negative integer endpoints.`);
+    }
+
+    return [source, target];
+  });
 }
 
 function normalizeAnnotations(value) {
@@ -1103,14 +1290,14 @@ function normalizePoint(point, name) {
 }
 
 function imageSizeFrom(imageOrSize) {
-  const width = Number(
-    imageOrSize?.naturalWidth ??
-    imageOrSize?.videoWidth ??
+  const width = firstPositiveNumber(
+    imageOrSize?.naturalWidth,
+    imageOrSize?.videoWidth,
     imageOrSize?.width
   );
-  const height = Number(
-    imageOrSize?.naturalHeight ??
-    imageOrSize?.videoHeight ??
+  const height = firstPositiveNumber(
+    imageOrSize?.naturalHeight,
+    imageOrSize?.videoHeight,
     imageOrSize?.height
   );
 
@@ -1119,6 +1306,16 @@ function imageSizeFrom(imageOrSize) {
   }
 
   return { width, height };
+}
+
+function firstPositiveNumber(...values) {
+  for (const value of values) {
+    const number = Number(value);
+    if (Number.isFinite(number) && number > 0) {
+      return number;
+    }
+  }
+  return NaN;
 }
 
 function mapPointValue(value, mapper) {

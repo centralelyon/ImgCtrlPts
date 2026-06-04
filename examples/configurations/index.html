@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ImgCtrlPts Configurations</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f6f7f9;
+        color: #172033;
+      }
+
+      body {
+        margin: 0;
+      }
+
+      main {
+        width: min(1220px, calc(100vw - 32px));
+        margin: 0 auto;
+        padding: 24px 0 32px;
+      }
+
+      h1 {
+        margin: 0 0 18px;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: 0;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+
+      .toolbar label {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        min-height: 36px;
+        padding-inline: 10px;
+        border: 1px solid #c7ceda;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #344054;
+        font: 700 13px/1 system-ui, sans-serif;
+      }
+
+      .toolbar select {
+        min-inline-size: 88px;
+        border: 0;
+        background: transparent;
+        color: #172033;
+        font: inherit;
+      }
+
+      .toolbar input[type="checkbox"] {
+        inline-size: 16px;
+        block-size: 16px;
+        margin: 0;
+      }
+
+      .toolbar button {
+        min-inline-size: 86px;
+        block-size: 36px;
+        border: 1px solid #c7ceda;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #172033;
+        font: 700 13px/1 system-ui, sans-serif;
+        cursor: pointer;
+      }
+
+      .toolbar button:hover {
+        background: #eef2f7;
+      }
+
+      #gallery {
+        display: grid;
+        gap: 16px;
+      }
+
+      .configuration {
+        padding: 12px;
+        border: 1px solid #d8dde7;
+        border-radius: 8px;
+        background: #ffffff;
+        box-shadow: 0 1px 2px rgba(23, 32, 51, 0.06);
+      }
+
+      .configuration-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 10px;
+        color: #344054;
+        font: 700 13px/1.2 system-ui, sans-serif;
+      }
+
+      .ImgCtrlPts-workspace {
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) !important;
+      }
+
+      .ImgCtrlPts-workspace > div,
+      .img-control-points-workspace > div {
+        border: 1px solid #d8dde7;
+        background: #ffffff;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      output {
+        display: block;
+        margin-top: 18px;
+        padding: 12px;
+        border: 1px solid #d8dde7;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #344054;
+        font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        overflow-x: auto;
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ImgCtrlPts Configurations</h1>
+      <div class="toolbar" aria-label="Configuration controls">
+        <label>Points
+          <select id="pointCount">
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6" selected>6</option>
+            <option value="8">8</option>
+            <option value="12">12</option>
+          </select>
+        </label>
+        <label>Canvases
+          <select id="canvasCount">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </label>
+        <label>Width
+          <select id="controlWidth">
+            <option value="280">280</option>
+            <option value="340" selected>340</option>
+            <option value="420">420</option>
+          </select>
+        </label>
+        <label>Preview
+          <select id="previewScale">
+            <option value="auto" selected>auto</option>
+            <option value="1">1</option>
+            <option value="0.5">0.5</option>
+            <option value="0.33">0.33</option>
+          </select>
+        </label>
+        <label>Sampling
+          <select id="sampling">
+            <option value="bilinear" selected>bilinear</option>
+            <option value="nearest">nearest</option>
+          </select>
+        </label>
+        <label><input id="optimize" type="checkbox" checked> Optimize</label>
+        <label><input id="background" type="checkbox" checked> Grid</label>
+        <label><input id="labels" type="checkbox" checked> Labels</label>
+        <button id="rebuild" type="button">Rebuild</button>
+      </div>
+      <div id="gallery"></div>
+      <output id="value"></output>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
