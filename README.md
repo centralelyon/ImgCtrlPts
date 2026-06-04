@@ -72,6 +72,10 @@ ImgCtrlPts.createImageControlPoints({
 `tooltip` accepts `true`, a string, an array, or a function. The tooltip is
 also mirrored to the canvas `title` attribute on hover.
 
+Set `locked: true` to freeze user edits while still allowing programmatic
+`setValue()` updates. The aliases `frozen: true` and `readonly: true` are also
+accepted.
+
 ## Warping
 
 The module also includes homography helpers and a side-by-side calibration
@@ -131,3 +135,14 @@ http://127.0.0.1:8143/examples/indoor-surfaces/
 It uses `centralelyon/selectflat` to quickly preview and commit selections from
 a long list of pre-annotated 3D room surfaces, then edits the selected surface
 with ImgCtrlPts control points.
+
+The compare example is available at:
+
+```text
+http://127.0.0.1:8143/examples/compare/
+```
+
+It loads annotation JSON files through a Flatdir-style `files.json`, browses
+them with `centralelyon/selectflat`, aggregates selected point sets in a shared
+canvas, and highlights overlapping regions with locked ImgCtrlPts control
+points.

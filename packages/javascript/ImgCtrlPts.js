@@ -67,6 +67,7 @@ export function createImageControlPoints(config = {}) {
     annotations: normalizeAnnotations(config.annotations),
     selectedIndex: -1,
     hoverIndex: -1,
+    locked: Boolean(config.locked ?? config.frozen ?? config.readonly ?? false),
     interaction: null,
     transform: initialTransform(imageSize, viewWidth, viewHeight, padding),
     drawFrame: null,
@@ -263,6 +264,13 @@ export function createImageControlPoints(config = {}) {
   canvas.resetTransform = resetTransform;
   canvas.redraw = draw;
   canvas.toJSON = toJSON;
+  canvas.locked = state.locked;
+  canvas.setLocked = (value = true) => {
+    state.locked = Boolean(value);
+    canvas.locked = state.locked;
+    draw();
+    return canvas;
+  };
 
   canvas.addEventListener("pointerdown", (event) => {
     canvas.focus({ preventScroll: true });
@@ -271,7 +279,7 @@ export function createImageControlPoints(config = {}) {
 
     if (hitIndex >= 0) {
       state.selectedIndex = hitIndex;
-      state.interaction = { type: "point", index: hitIndex };
+      state.interaction = state.locked ? null : { type: "point", index: hitIndex };
     } else if (zoomEnabled) {
       state.interaction = {
         type: "pan",
@@ -287,6 +295,10 @@ export function createImageControlPoints(config = {}) {
       canvas.setPointerCapture?.(event.pointerId);
       event.preventDefault();
       draw();
+    } else if (hitIndex >= 0) {
+      updateHover(local);
+      draw();
+      event.preventDefault();
     }
   });
 
@@ -344,7 +356,7 @@ export function createImageControlPoints(config = {}) {
   });
 
   canvas.addEventListener("dblclick", (event) => {
-    if (!addPointOnDoubleClick || state.points.length >= maxPoints) {
+    if (state.locked || !addPointOnDoubleClick || state.points.length >= maxPoints) {
       return;
     }
 
@@ -385,6 +397,9 @@ export function createImageControlPoints(config = {}) {
   }, { passive: false });
 
   canvas.addEventListener("keydown", (event) => {
+    if (state.locked) {
+      return;
+    }
     if (event.key === "Delete" || event.key === "Backspace") {
       const removed = removePoint();
       if (removed != null) {
