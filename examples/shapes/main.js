@@ -102,26 +102,45 @@ async function addExample(example) {
     image,
     width: 360,
     value: example.points,
+    interactionMode: "hybrid",
     label: true,
     radius: 8,
     padding: 0.1,
     background: true,
     minPoints: example.minPoints,
-    annotations: [{ x: 50, y: 50, text: example.id }]
+    annotations: [{ ...centerPoint(example.points), text: "center" }]
   });
 
+  const modeControl = document.createElement("label");
+  const modeSelect = interactionModeSelect();
+  const displayControl = document.createElement("label");
+  const displaySelect = pointDisplaySelect();
   const addButton = button("Add point");
   const removeButton = button("Remove point");
   const resetButton = button("Reset");
 
   card.className = "shape-card";
   tools.className = "tools";
+  modeControl.className = "mode-control";
+  modeControl.textContent = "Mode";
+  modeControl.append(modeSelect);
+  displayControl.className = "mode-control";
+  displayControl.textContent = "Handles";
+  displayControl.append(displaySelect);
   title.textContent = example.name;
   header.append(title, meta);
-  tools.append(addButton, removeButton, resetButton);
+  tools.append(modeControl, displayControl, addButton, removeButton, resetButton);
   card.append(header, control, tools, output);
   gallery.append(card);
 
+  modeSelect.addEventListener("change", () => {
+    control.setInteractionMode(modeSelect.value);
+    render();
+  });
+  displaySelect.addEventListener("change", () => {
+    control.setPointDisplay(displaySelect.value);
+    render();
+  });
   addButton.addEventListener("click", () => {
     const next = nextPoint(example, control.getValue());
     control.setValue(next);
@@ -140,11 +159,17 @@ async function addExample(example) {
   render();
 
   function render() {
+    const points = control.getValue();
+    const center = centerPoint(points);
+    control.setAnnotations([{ ...center, text: "center" }], { silent: true });
     meta.textContent = `${control.value.length} points`;
     removeButton.disabled = control.value.length <= example.minPoints;
     output.textContent = JSON.stringify({
       shape: example.id,
-      points: control.getValue().map(roundPoint)
+      interactionMode: control.interactionMode,
+      pointDisplay: control.pointDisplay,
+      center: roundPoint(center),
+      points: points.map(roundPoint)
     }, null, 2);
   }
 }
@@ -276,6 +301,56 @@ function roundPoint(point) {
   return {
     x: Number(point.x.toFixed(2)),
     y: Number(point.y.toFixed(2))
+  };
+}
+
+function interactionModeSelect() {
+  const select = document.createElement("select");
+  const modes = [
+    ["hybrid", "Move + edit"],
+    ["points", "Edit points"],
+    ["shape", "Move shape"],
+    ["scale", "Scale center"]
+  ];
+
+  for (const [value, label] of modes) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    option.selected = value === "hybrid";
+    select.append(option);
+  }
+
+  return select;
+}
+
+function pointDisplaySelect(defaultValue = "numbered") {
+  const select = document.createElement("select");
+  const modes = [
+    ["numbered", "Numbers"],
+    ["dots", "Small dots"]
+  ];
+
+  for (const [value, label] of modes) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    option.selected = value === defaultValue;
+    select.append(option);
+  }
+
+  return select;
+}
+
+function centerPoint(points) {
+  const total = points.reduce((sum, point) => ({
+    x: sum.x + point.x,
+    y: sum.y + point.y
+  }), { x: 0, y: 0 });
+
+  return {
+    x: total.x / points.length,
+    y: total.y / points.length
   };
 }
 

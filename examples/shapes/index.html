@@ -71,20 +71,39 @@
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
+        align-items: center;
       }
 
-      button {
+      .mode-control {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #344054;
+        font: 700 12px/1 system-ui, sans-serif;
+      }
+
+      button,
+      select {
         block-size: 32px;
         border: 1px solid #c7ceda;
         border-radius: 6px;
         background: #ffffff;
         color: #172033;
         font: 700 12px/1 system-ui, sans-serif;
+      }
+
+      button {
         padding-inline: 10px;
         cursor: pointer;
       }
 
-      button:hover {
+      select {
+        min-inline-size: 116px;
+        padding-inline: 8px;
+      }
+
+      button:hover,
+      select:hover {
         background: #eef2f7;
       }
 

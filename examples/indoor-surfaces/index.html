@@ -41,19 +41,38 @@
         gap: 8px;
       }
 
-      button {
+      .field {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         min-height: 36px;
-        min-width: 92px;
+        color: #344054;
+        font: 800 13px/1 system-ui, sans-serif;
+      }
+
+      button,
+      select {
+        min-height: 36px;
         border: 1px solid #c7ceda;
         border-radius: 6px;
         background: #ffffff;
         color: #172033;
         font: 700 13px/1 system-ui, sans-serif;
+      }
+
+      button {
+        min-width: 92px;
         padding-inline: 12px;
         cursor: pointer;
       }
 
-      button:hover {
+      select {
+        min-width: 118px;
+        padding-inline: 8px;
+      }
+
+      button:hover,
+      select:hover {
         background: #eef2f7;
       }
 
@@ -127,6 +146,20 @@
       <div class="toolbar">
         <div id="selectorPanel"></div>
         <div class="actions">
+          <label class="field">Mode
+            <select id="interactionMode">
+              <option value="hybrid" selected>Move + edit</option>
+              <option value="points">Edit points</option>
+              <option value="shape">Move surface</option>
+              <option value="scale">Scale center</option>
+            </select>
+          </label>
+          <label class="field">Handles
+            <select id="pointDisplay">
+              <option value="dots" selected>Small dots</option>
+              <option value="numbered">Numbers</option>
+            </select>
+          </label>
           <button id="savePoints" type="button">Save points</button>
           <button id="resetSurface" type="button">Reset surface</button>
           <button id="showAll" type="button">Show all</button>

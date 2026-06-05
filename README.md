@@ -72,6 +72,28 @@ ImgCtrlPts.createImageControlPoints({
 `tooltip` accepts `true`, a string, an array, or a function. The tooltip is
 also mirrored to the canvas `title` attribute on hover.
 
+Use `interactionMode` to choose how pointer drags update points:
+
+- `"points"` edits one control point at a time.
+- `"shape"` locks individual handles and drags the whole polygon, outline, or
+  segment set as one rigid shape.
+- `"hybrid"` drags the shape from its body or outline, while still allowing
+  individual control-point dragging from handles.
+- `"scale"` drags the shape from its body or outline, and scales all points
+  uniformly around the current point centroid when a handle is dragged, so the
+  center stays fixed during scaling.
+
+The shorthands `mode: "shape"`, `mode: "hybrid"`, and `mode: "scale"` are also
+accepted. Use `control.setInteractionMode("points")`,
+`control.setInteractionMode("shape")`, `control.setInteractionMode("hybrid")`,
+or `control.setInteractionMode("scale")` to switch at runtime.
+
+Use `pointDisplay: "dots"` to draw smaller unnumbered handle circles while
+keeping the larger hit target for dragging. The default
+`pointDisplay: "numbered"` keeps the numbered control-point handles. Switch at
+runtime with `control.setPointDisplay("dots")` or
+`control.setPointDisplay("numbered")`.
+
 Set `locked: true` to freeze user edits while still allowing programmatic
 `setValue()` updates. The aliases `frozen: true` and `readonly: true` are also
 accepted.

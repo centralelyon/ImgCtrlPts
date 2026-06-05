@@ -65,6 +65,8 @@ const output = document.querySelector("#value");
 const savePoints = document.querySelector("#savePoints");
 const resetSurface = document.querySelector("#resetSurface");
 const showAll = document.querySelector("#showAll");
+const interactionMode = document.querySelector("#interactionMode");
+const pointDisplay = document.querySelector("#pointDisplay");
 const sceneImage = await imageFromSvg(indoorSceneSvg());
 let activeId = surfaces[0].id;
 let committedId = activeId;
@@ -92,6 +94,8 @@ const control = ImgCtrlPts.createImageControlPoints({
   image: sceneImage,
   width: 520,
   value: activeSurface().points,
+  interactionMode: interactionMode.value,
+  pointDisplay: pointDisplay.value,
   label: true,
   tooltip: (index, point) => [
     `${activeSurface().label} point ${index + 1}`,
@@ -135,6 +139,14 @@ showAll.addEventListener("click", () => {
   showAllAnnotations = !showAllAnnotations;
   showAll.textContent = showAllAnnotations ? "Hide all" : "Show all";
   drawOverview();
+});
+interactionMode.addEventListener("change", () => {
+  control.setInteractionMode(interactionMode.value);
+  renderValue();
+});
+pointDisplay.addEventListener("change", () => {
+  control.setPointDisplay(pointDisplay.value);
+  renderValue();
 });
 
 showAll.textContent = "Hide all";
@@ -190,6 +202,8 @@ function renderValue(status = {}) {
     label: current.label,
     category: current.category,
     shape: current.shape,
+    interactionMode: control.interactionMode,
+    pointDisplay: control.pointDisplay,
     status,
     points: control.getValue().map(roundPoint),
     annotatedSurfaces: surfaces.length

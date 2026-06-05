@@ -38,14 +38,20 @@ export function createImageControlPoints(config = {}) {
   const viewWidth = finiteOr(config.width, Math.min(imageSize.width, 760));
   const viewHeight = finiteOr(config.height, viewWidth * imageSize.height / imageSize.width);
   const pixelRatio = finiteOr(config.pixelRatio, browserPixelRatio());
-  const radius = finiteOr(config.radius, 7);
+  const configuredPointDisplay = normalizePointDisplay(
+    config.pointDisplay ?? config.handleDisplay ?? config.handleStyle ?? config.pointStyle
+  );
+  const radius = finiteOr(config.radius, configuredPointDisplay === "dots" ? 4 : 7);
+  const dotRadius = finiteOr(config.dotRadius ?? config.compactRadius ?? config.smallRadius, Math.min(radius, 4));
   const hitRadius = finiteOr(config.hitRadius, Math.max(radius + 4, 11));
   const padding = clamp(finiteOr(config.padding, 0.1), 0, 0.45);
   const theme = { ...DEFAULT_THEME, ...(config.theme ?? {}) };
   const label = normalizeLabel(config.label);
   const tooltip = normalizeTooltip(config.tooltip);
   const segments = normalizeSegments(config.segments ?? config.links ?? config.bones);
-  const drawMode = config.drawMode ?? config.mode;
+  const mode = config.mode;
+  const modeInteraction = interactionModeFromMode(mode);
+  const drawMode = config.drawMode ?? (modeInteraction == null ? mode : undefined);
   const zoomEnabled = config.zoom !== false;
   const optimized = config.optimize ?? config.optmize ?? true;
   const backgroundEnabled = config.background !== false;
@@ -68,6 +74,12 @@ export function createImageControlPoints(config = {}) {
     selectedIndex: -1,
     hoverIndex: -1,
     locked: Boolean(config.locked ?? config.frozen ?? config.readonly ?? false),
+    interactionMode: normalizeInteractionMode(
+      config.interactionMode ?? config.editMode ?? config.dragMode ?? modeInteraction ?? "points"
+    ),
+    pointDisplay: configuredPointDisplay,
+    pointRadius: configuredPointDisplay === "dots" ? dotRadius : radius,
+    pointLabel: configuredPointDisplay === "dots" ? false : label,
     interaction: null,
     transform: initialTransform(imageSize, viewWidth, viewHeight, padding),
     drawFrame: null,
@@ -106,8 +118,8 @@ export function createImageControlPoints(config = {}) {
       context,
       state,
       imageSize,
-      radius,
-      label,
+      state.pointRadius,
+      state.pointLabel,
       tooltip,
       theme,
       polygonEnabled,
@@ -245,6 +257,22 @@ export function createImageControlPoints(config = {}) {
     return state.annotations.map((annotation) => ({ ...annotation }));
   }
 
+  function canEditPoints() {
+    return !state.locked && (state.interactionMode === "points" || state.interactionMode === "hybrid");
+  }
+
+  function canDragShape() {
+    return !state.locked && (
+      state.interactionMode === "shape" ||
+      state.interactionMode === "hybrid" ||
+      state.interactionMode === "scale"
+    ) && state.points.length > 0;
+  }
+
+  function canScaleShape() {
+    return !state.locked && state.interactionMode === "scale" && state.points.length > 1;
+  }
+
   function toJSON() {
     return {
       points: state.points.map((point) => ({ ...point })),
@@ -265,9 +293,28 @@ export function createImageControlPoints(config = {}) {
   canvas.redraw = draw;
   canvas.toJSON = toJSON;
   canvas.locked = state.locked;
+  canvas.interactionMode = state.interactionMode;
+  canvas.pointDisplay = state.pointDisplay;
   canvas.setLocked = (value = true) => {
     state.locked = Boolean(value);
     canvas.locked = state.locked;
+    state.interaction = null;
+    draw();
+    return canvas;
+  };
+  canvas.setPointDisplay = (value = "numbered") => {
+    state.pointDisplay = normalizePointDisplay(value);
+    state.pointRadius = state.pointDisplay === "dots" ? dotRadius : radius;
+    state.pointLabel = state.pointDisplay === "dots" ? false : label;
+    canvas.pointDisplay = state.pointDisplay;
+    draw();
+    return canvas;
+  };
+  canvas.setHandleDisplay = canvas.setPointDisplay;
+  canvas.setInteractionMode = (value = "points") => {
+    state.interactionMode = normalizeInteractionMode(value);
+    canvas.interactionMode = state.interactionMode;
+    state.interaction = null;
     draw();
     return canvas;
   };
@@ -276,10 +323,20 @@ export function createImageControlPoints(config = {}) {
     canvas.focus({ preventScroll: true });
     const local = eventPoint(event, canvas, pixelRatio);
     const hitIndex = nearestPointIndex(local, state.points, imageSize, state.transform, hitRadius);
+    const hitShape = canDragShape() &&
+      shapeHit(local, state.points, imageSize, state.transform, hitRadius, polygonEnabled, segmentsEnabled ? segments : []);
 
-    if (hitIndex >= 0) {
+    if (hitIndex >= 0 && canScaleShape()) {
       state.selectedIndex = hitIndex;
-      state.interaction = state.locked ? null : { type: "point", index: hitIndex };
+      state.interaction = createScaleInteraction(local, hitIndex, state.points, imageSize, state.transform);
+    } else if (hitIndex >= 0 && state.interactionMode === "shape" && canDragShape()) {
+      state.selectedIndex = hitIndex;
+      state.interaction = createShapeInteraction(local, state.points, imageSize, state.transform);
+    } else if (hitIndex >= 0) {
+      state.selectedIndex = hitIndex;
+      state.interaction = canEditPoints() ? { type: "point", index: hitIndex } : null;
+    } else if (hitShape) {
+      state.interaction = createShapeInteraction(local, state.points, imageSize, state.transform);
     } else if (zoomEnabled) {
       state.interaction = {
         type: "pan",
@@ -313,9 +370,27 @@ export function createImageControlPoints(config = {}) {
     if (state.interaction.type === "point") {
       const imagePoint = viewToImage(local, state.transform);
       const percentPoint = pxToPct(imagePoint, imageSize);
-      state.points[state.interaction.index] = clampToImage
+      const nextPoint = clampToImage
         ? clampPercentPoint(percentPoint)
         : percentPoint;
+      state.points[state.interaction.index] = {
+        ...state.points[state.interaction.index],
+        ...nextPoint
+      };
+      canvas.value = state.points;
+      requestDraw();
+      emitInput();
+    } else if (state.interaction.type === "shape") {
+      const nextPoints = translatedShapePoints(state.interaction, local, imageSize, clampToImage);
+      state.points.length = 0;
+      state.points.push(...nextPoints);
+      canvas.value = state.points;
+      requestDraw();
+      emitInput();
+    } else if (state.interaction.type === "scale") {
+      const nextPoints = scaledShapePoints(state.interaction, local, imageSize, clampToImage);
+      state.points.length = 0;
+      state.points.push(...nextPoints);
       canvas.value = state.points;
       requestDraw();
       emitInput();
@@ -356,7 +431,7 @@ export function createImageControlPoints(config = {}) {
   });
 
   canvas.addEventListener("dblclick", (event) => {
-    if (state.locked || !addPointOnDoubleClick || state.points.length >= maxPoints) {
+    if (!canEditPoints() || !addPointOnDoubleClick || state.points.length >= maxPoints) {
       return;
     }
 
@@ -397,7 +472,7 @@ export function createImageControlPoints(config = {}) {
   }, { passive: false });
 
   canvas.addEventListener("keydown", (event) => {
-    if (state.locked) {
+    if (!canEditPoints()) {
       return;
     }
     if (event.key === "Delete" || event.key === "Backspace") {
@@ -1159,6 +1234,196 @@ function nearestPointIndex(local, points, imageSize, transform, hitRadius) {
   return bestIndex;
 }
 
+function shapeHit(local, points, imageSize, transform, hitRadius, polygonEnabled, segments) {
+  const viewPoints = points.map((point) => imageToView(pctToPx(point, imageSize), transform));
+
+  if (polygonEnabled && viewPoints.length >= 3 && pointInPolygonXY(local.x, local.y, viewPoints)) {
+    return true;
+  }
+
+  if (polygonEnabled && viewPoints.length >= 2) {
+    for (let index = 0; index < viewPoints.length - 1; index += 1) {
+      if (pointToSegmentDistance(local, viewPoints[index], viewPoints[index + 1]) <= hitRadius) {
+        return true;
+      }
+    }
+    if (
+      viewPoints.length >= 3 &&
+      pointToSegmentDistance(local, viewPoints[viewPoints.length - 1], viewPoints[0]) <= hitRadius
+    ) {
+      return true;
+    }
+  }
+
+  for (const [source, target] of segments) {
+    const a = viewPoints[source];
+    const b = viewPoints[target];
+    if (a != null && b != null && pointToSegmentDistance(local, a, b) <= hitRadius) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function createShapeInteraction(local, points, imageSize, transform) {
+  const imagePoints = points.map((point) => pctToPx(point, imageSize));
+
+  return {
+    type: "shape",
+    x: local.x,
+    y: local.y,
+    transform: { ...transform },
+    points: points.map((point) => ({ ...point })),
+    imagePoints,
+    bounds: pointsBounds(imagePoints)
+  };
+}
+
+function createScaleInteraction(local, index, points, imageSize, transform) {
+  const imagePoints = points.map((point) => pctToPx(point, imageSize));
+  const center = pointsCenter(imagePoints);
+  const handle = imagePoints[index];
+
+  return {
+    type: "scale",
+    x: local.x,
+    y: local.y,
+    transform: { ...transform },
+    index,
+    points: points.map((point) => ({ ...point })),
+    imagePoints,
+    center,
+    handleDistance: Math.hypot(handle.x - center.x, handle.y - center.y),
+    maxScale: maxCenteredScale(center, imagePoints, imageSize)
+  };
+}
+
+function translatedShapePoints(interaction, local, imageSize, clampToImage) {
+  let dx = (local.x - interaction.x) / interaction.transform.k;
+  let dy = (local.y - interaction.y) / interaction.transform.k;
+
+  if (clampToImage) {
+    dx = clampPossibleDelta(dx, -interaction.bounds.minX, imageSize.width - interaction.bounds.maxX);
+    dy = clampPossibleDelta(dy, -interaction.bounds.minY, imageSize.height - interaction.bounds.maxY);
+  }
+
+  return interaction.points.map((point, index) => {
+    const imagePoint = interaction.imagePoints[index];
+    const percentPoint = pxToPct({
+      x: imagePoint.x + dx,
+      y: imagePoint.y + dy
+    }, imageSize);
+
+    return {
+      ...point,
+      x: percentPoint.x,
+      y: percentPoint.y
+    };
+  });
+}
+
+function scaledShapePoints(interaction, local, imageSize, clampToImage) {
+  if (interaction.handleDistance <= 1e-9) {
+    return interaction.points.map((point) => ({ ...point }));
+  }
+
+  const imagePoint = viewToImage(local, interaction.transform);
+  const distance = Math.hypot(imagePoint.x - interaction.center.x, imagePoint.y - interaction.center.y);
+  let scale = distance / interaction.handleDistance;
+
+  if (!Number.isFinite(scale)) {
+    scale = 1;
+  }
+
+  scale = Math.max(0, scale);
+  if (clampToImage && Number.isFinite(interaction.maxScale)) {
+    scale = Math.min(scale, Math.max(0, interaction.maxScale));
+  }
+
+  return interaction.points.map((point, index) => {
+    const imagePoint = interaction.imagePoints[index];
+    const percentPoint = pxToPct({
+      x: interaction.center.x + (imagePoint.x - interaction.center.x) * scale,
+      y: interaction.center.y + (imagePoint.y - interaction.center.y) * scale
+    }, imageSize);
+
+    return {
+      ...point,
+      x: percentPoint.x,
+      y: percentPoint.y
+    };
+  });
+}
+
+function pointsCenter(points) {
+  const total = points.reduce((sum, point) => ({
+    x: sum.x + point.x,
+    y: sum.y + point.y
+  }), { x: 0, y: 0 });
+
+  return {
+    x: total.x / points.length,
+    y: total.y / points.length
+  };
+}
+
+function maxCenteredScale(center, points, imageSize) {
+  let maxScale = Infinity;
+
+  for (const point of points) {
+    const dx = point.x - center.x;
+    const dy = point.y - center.y;
+
+    if (dx > 0) {
+      maxScale = Math.min(maxScale, (imageSize.width - center.x) / dx);
+    } else if (dx < 0) {
+      maxScale = Math.min(maxScale, center.x / -dx);
+    }
+
+    if (dy > 0) {
+      maxScale = Math.min(maxScale, (imageSize.height - center.y) / dy);
+    } else if (dy < 0) {
+      maxScale = Math.min(maxScale, center.y / -dy);
+    }
+  }
+
+  return maxScale;
+}
+
+function pointsBounds(points) {
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+
+  return {
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minY: Math.min(...ys),
+    maxY: Math.max(...ys)
+  };
+}
+
+function pointToSegmentDistance(point, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+
+  if (lengthSquared === 0) {
+    return Math.hypot(point.x - a.x, point.y - a.y);
+  }
+
+  const t = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared, 0, 1);
+  return Math.hypot(point.x - (a.x + dx * t), point.y - (a.y + dy * t));
+}
+
+function clampPossibleDelta(delta, min, max) {
+  if (min > max) {
+    return delta;
+  }
+
+  return clamp(delta, min, max);
+}
+
 function eventPoint(event, canvas, pixelRatio) {
   const rect = canvas.getBoundingClientRect();
   return {
@@ -1234,6 +1499,88 @@ function normalizeTooltip(tooltip) {
   }
 
   return () => String(tooltip);
+}
+
+function normalizePointDisplay(value) {
+  const display = String(value ?? "numbered").toLowerCase().replace(/[\s_]+/g, "-");
+
+  if (["number", "numbers", "numbered", "label", "labels", "labeled"].includes(display)) {
+    return "numbered";
+  }
+
+  if (["dot", "dots", "compact", "small", "small-circles", "circles", "handles"].includes(display)) {
+    return "dots";
+  }
+
+  throw new TypeError('pointDisplay must be "numbered" or "dots".');
+}
+
+function interactionModeFromMode(value) {
+  if (value == null) {
+    return null;
+  }
+
+  const mode = interactionModeToken(value);
+  if ([
+    "shape",
+    "drag",
+    "drag-shape",
+    "shape-drag",
+    "move",
+    "move-shape",
+    "translate",
+    "hybrid",
+    "both",
+    "combined",
+    "move-and-edit",
+    "edit-and-move",
+    "shape-and-points",
+    "points-and-shape",
+    "scale",
+    "resize",
+    "center-scale",
+    "scale-center",
+    "scale-from-center",
+    "uniform-scale"
+  ].includes(mode)) {
+    return normalizeInteractionMode(value);
+  }
+
+  return null;
+}
+
+function normalizeInteractionMode(value) {
+  const mode = interactionModeToken(value);
+
+  if (["point", "points", "control-points", "edit-points"].includes(mode)) {
+    return "points";
+  }
+
+  if (["shape", "drag", "drag-shape", "shape-drag", "move", "move-shape", "translate"].includes(mode)) {
+    return "shape";
+  }
+
+  if ([
+    "hybrid",
+    "both",
+    "combined",
+    "move-and-edit",
+    "edit-and-move",
+    "shape-and-points",
+    "points-and-shape"
+  ].includes(mode)) {
+    return "hybrid";
+  }
+
+  if (["scale", "resize", "center-scale", "scale-center", "scale-from-center", "uniform-scale"].includes(mode)) {
+    return "scale";
+  }
+
+  throw new TypeError('interactionMode must be "points", "shape", "hybrid", or "scale".');
+}
+
+function interactionModeToken(value) {
+  return String(value ?? "points").toLowerCase().replace(/[\s_]+/g, "-");
 }
 
 function normalizeSegments(value) {
