@@ -1,0 +1,13 @@
+{
+  "id": "chair_seat_a",
+  "label": "Chair seat A",
+  "annotator": "A",
+  "shape": "quad",
+  "color": "#ec4899",
+  "points": [
+    { "x": 70.4, "y": 63.8 },
+    { "x": 87.3, "y": 65.5 },
+    { "x": 89.1, "y": 77.8 },
+    { "x": 67.8, "y": 76.4 }
+  ]
+}

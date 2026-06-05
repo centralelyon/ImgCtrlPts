@@ -1,0 +1,13 @@
+{
+  "id": "monitor_screen_b",
+  "label": "Monitor screen B",
+  "annotator": "B",
+  "shape": "rect",
+  "color": "#60a5fa",
+  "points": [
+    { "x": 45.8, "y": 30.5 },
+    { "x": 62.3, "y": 31.8 },
+    { "x": 60.7, "y": 49.7 },
+    { "x": 42.8, "y": 48.7 }
+  ]
+}

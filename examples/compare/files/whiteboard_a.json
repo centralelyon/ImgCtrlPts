@@ -1,0 +1,13 @@
+{
+  "id": "whiteboard_a",
+  "label": "Whiteboard A",
+  "annotator": "A",
+  "shape": "quad",
+  "color": "#8b5cf6",
+  "points": [
+    { "x": 11.8, "y": 22.2 },
+    { "x": 34.6, "y": 18.6 },
+    { "x": 35.4, "y": 43.4 },
+    { "x": 12.6, "y": 46.5 }
+  ]
+}

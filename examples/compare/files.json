@@ -1,0 +1,18 @@
+[
+  { "name": "desk_top_a.json", "path": "files/", "type": "file" },
+  { "name": "desk_top_b.json", "path": "files/", "type": "file" },
+  { "name": "desk_front.json", "path": "files/", "type": "file" },
+  { "name": "monitor_screen_a.json", "path": "files/", "type": "file" },
+  { "name": "monitor_screen_b.json", "path": "files/", "type": "file" },
+  { "name": "whiteboard_a.json", "path": "files/", "type": "file" },
+  { "name": "whiteboard_b.json", "path": "files/", "type": "file" },
+  { "name": "floor_zone_a.json", "path": "files/", "type": "file" },
+  { "name": "floor_zone_b.json", "path": "files/", "type": "file" },
+  { "name": "chair_seat_a.json", "path": "files/", "type": "file" },
+  { "name": "chair_seat_b.json", "path": "files/", "type": "file" },
+  { "name": "ceiling_light.json", "path": "files/", "type": "file" },
+  { "name": "file_1.json", "path": "files/", "type": "file" },
+  { "name": "file_2.json", "path": "files/", "type": "file" },
+  { "name": "file_3.json", "path": "files/", "type": "file" },
+  { "name": "file_4.json", "path": "files/", "type": "file" }
+]

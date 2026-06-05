@@ -1,0 +1,13 @@
+{
+  "id": "desk_front",
+  "label": "Desk front",
+  "annotator": "C",
+  "shape": "quad",
+  "color": "#ea580c",
+  "points": [
+    { "x": 18.2, "y": 73.6 },
+    { "x": 78.4, "y": 71.2 },
+    { "x": 75.1, "y": 86.8 },
+    { "x": 20.4, "y": 88.2 }
+  ]
+}

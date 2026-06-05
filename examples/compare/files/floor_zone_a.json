@@ -1,0 +1,13 @@
+{
+  "id": "floor_zone_a",
+  "label": "Floor zone A",
+  "annotator": "A",
+  "shape": "quad",
+  "color": "#22c55e",
+  "points": [
+    { "x": 0, "y": 82.2 },
+    { "x": 35.4, "y": 75.4 },
+    { "x": 71.8, "y": 100 },
+    { "x": 0, "y": 100 }
+  ]
+}

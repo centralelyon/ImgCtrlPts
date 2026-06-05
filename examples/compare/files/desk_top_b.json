@@ -1,0 +1,13 @@
+{
+  "id": "desk_top_b",
+  "label": "Desk top B",
+  "annotator": "B",
+  "shape": "quad",
+  "color": "#fb923c",
+  "points": [
+    { "x": 27.2, "y": 56.2 },
+    { "x": 66.2, "y": 56.6 },
+    { "x": 76.2, "y": 70.4 },
+    { "x": 20.5, "y": 72.4 }
+  ]
+}
