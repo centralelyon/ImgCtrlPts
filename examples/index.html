@@ -108,15 +108,33 @@
   <body>
     <main>
       <h1>ImgCtrlPts Examples</h1>
-      <p class="intro">Runnable examples for image control points, warping, generated video, skeleton links, Voronoi centers, color fields, and freehand stroke sampling.</p>
+      <p class="intro">Runnable examples for image control points, uploadable image warping, swimming-pool calibration, table tennis constraints, generated video, skeleton links, Voronoi centers, color fields, and freehand stroke sampling.</p>
       <div class="grid">
         <a class="example" href="./warping/">
           <div class="preview" aria-hidden="true">
-            <span style="background:#38bdf8"></span><span style="background:#f97316"></span><span style="background:#22c55e"></span><span style="background:#a78bfa"></span><span style="background:#0f172a"></span><span style="background:#f8fafc"></span><span style="background:#38bdf8"></span>
+            <span style="background:#0f172a"></span><span style="background:#f8fafc"></span><span style="background:#111827"></span><span style="background:#d8dde7"></span><span style="background:#f8fafc"></span><span style="background:#0f172a"></span><span style="background:#ffffff"></span>
           </div>
-          <h2>Warping Workspace</h2>
-          <p>Pair source and destination points, add canvas pairs, and render homography previews.</p>
-          <div class="tags"><span>image</span><span>homography</span></div>
+          <h2>Image Warping</h2>
+          <p>Load an image from a URL or file upload, then calibrate it against a square reference board.</p>
+          <div class="tags"><span>upload</span><span>homography</span></div>
+        </a>
+
+        <a class="example" href="./swimming-pool/">
+          <div class="preview" aria-hidden="true">
+            <span style="background:#075985"></span><span style="background:#bae6fd"></span><span style="background:#0284c7"></span><span style="background:#f8fafc"></span><span style="background:#38bdf8"></span><span style="background:#f97316"></span><span style="background:#075985"></span>
+          </div>
+          <h2>Swimming Pool</h2>
+          <p>Pair pool-camera and plan-view points, add calibrations, and render homography previews.</p>
+          <div class="tags"><span>sport</span><span>homography</span></div>
+        </a>
+
+        <a class="example" href="./table-tennis-table/">
+          <div class="preview" aria-hidden="true">
+            <span style="background:#0f766e"></span><span style="background:#ffffff"></span><span style="background:#f97316"></span><span style="background:#172033"></span><span style="background:#0f766e"></span><span style="background:#dbe4ef"></span><span style="background:#f97316"></span>
+          </div>
+          <h2>Table Tennis Table</h2>
+          <p>Edit table landmarks across top, side, and end views with polygon and path movement constraints.</p>
+          <div class="tags"><span>sport</span><span>constraints</span></div>
         </a>
 
         <a class="example" href="./configurations/">
@@ -216,15 +234,6 @@
           <h2>Stroke To Points</h2>
           <p>Draw a freehand stroke, sample it into a point sequence, then move the points afterward.</p>
           <div class="tags"><span>stroke</span><span>sampling</span></div>
-        </a>
-
-        <a class="example" href="./observable/README.md">
-          <div class="preview" aria-hidden="true">
-            <span style="background:#ffffff"></span><span style="background:#f8fafc"></span><span style="background:#111827"></span><span style="background:#ffffff"></span><span style="background:#38bdf8"></span><span style="background:#ffffff"></span><span style="background:#111827"></span>
-          </div>
-          <h2>Observable Cells</h2>
-          <p>Notebook cells for importing ImgCtrlPts from jsDelivr and using `viewof` controls.</p>
-          <div class="tags"><span>observable</span><span>cdn</span></div>
         </a>
       </div>
     </main>

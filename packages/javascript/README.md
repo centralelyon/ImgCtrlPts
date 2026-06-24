@@ -6,6 +6,9 @@ homography warping.
 ```js
 import ImgCtrlPts from "imgctrlpts";
 
+console.log(ImgCtrlPts.version);
+// import { version } from "imgctrlpts";
+
 const control = ImgCtrlPts.createImageControlPoints({ image });
 ```
 
@@ -20,4 +23,9 @@ scaling. Switch later with `control.setInteractionMode(mode)`.
 Use `pointDisplay: "dots"` for smaller unnumbered handle circles, and switch
 later with `control.setPointDisplay(display)`.
 
-See the repository README and `examples/warping/` for usage.
+Use `constraint: "image"` to keep points inside the image, or pass
+`constraint: { type: "polygon", points }` / `{ type: "path", points }` to keep
+points inside a custom region or on a custom stroke.
+
+See the repository README, `examples/warping/`, and
+`examples/swimming-pool/` for usage.

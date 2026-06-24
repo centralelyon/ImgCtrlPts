@@ -13,6 +13,7 @@ const baseContext = baseCanvas.getContext("2d");
 const compositionCanvas = document.querySelector("#compositionCanvas");
 const compositionContext = compositionCanvas.getContext("2d");
 const controlPanel = document.querySelector("#controlPanel");
+const upsetPlot = document.querySelector("#upsetPlot");
 const output = document.querySelector("#value");
 const modeSelect = document.querySelector("#mode");
 const shapeSelect = document.querySelector("#shape");
@@ -82,12 +83,17 @@ function renderComposition() {
   const alpha = Number(alphaInput.value);
   const imageData = compositionContext.createImageData(SIZE.width, SIZE.height);
   const pixels = imageData.data;
+  const intersections = new Map();
 
   for (let y = 0; y < SIZE.height; y += 1) {
     for (let x = 0; x < SIZE.width; x += 1) {
       const offset = (y * SIZE.width + x) * 4;
       const weights = anchors.map((anchor, index) => shapeWeight(x, y, anchor, radius, shape, index));
+      const key = intersectionKey(weights);
       const color = composeColor(weights, mode, alpha);
+      if (key !== "") {
+        intersections.set(key, (intersections.get(key) ?? 0) + 1);
+      }
       pixels[offset] = color[0];
       pixels[offset + 1] = color[1];
       pixels[offset + 2] = color[2];
@@ -97,11 +103,18 @@ function renderComposition() {
 
   compositionContext.putImageData(imageData, 0, 0);
   drawCompositionOverlay(compositionContext, anchors, radius, shape);
+  const intersectionRows = intersectionData(intersections);
+  renderUpsetPlot(intersectionRows);
   output.textContent = JSON.stringify({
     mode,
     shape,
     radius,
     alpha,
+    intersections: intersectionRows.map((row) => ({
+      sets: row.keys,
+      pixels: row.count,
+      percent: Number((row.count * 100 / (SIZE.width * SIZE.height)).toFixed(2))
+    })),
     anchors: control.getValue().map((point, index) => ({
       id: CHANNELS[index].key,
       color: CHANNELS[index].name,
@@ -109,6 +122,51 @@ function renderComposition() {
       y: Number(point.y.toFixed(2))
     }))
   }, null, 2);
+}
+
+function intersectionKey(weights) {
+  return weights
+    .map((weight, index) => weight > 0 ? CHANNELS[index].key : "")
+    .filter(Boolean)
+    .join("");
+}
+
+function intersectionData(intersections) {
+  return [...intersections.entries()]
+    .map(([key, count]) => ({
+      key,
+      keys: [...key],
+      count
+    }))
+    .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+}
+
+function renderUpsetPlot(rows) {
+  const maxCount = Math.max(1, ...rows.map((row) => row.count));
+  upsetPlot.replaceChildren(...rows.map((row) => {
+    const item = document.createElement("div");
+    const sets = document.createElement("div");
+    const bar = document.createElement("div");
+    const count = document.createElement("div");
+    item.className = "upset-row";
+    sets.className = "upset-sets";
+    bar.className = "upset-bar";
+    count.className = "upset-count";
+    bar.style.width = `${Math.max(2, row.count * 100 / maxCount)}%`;
+    count.textContent = row.count.toLocaleString("en-US");
+    sets.replaceChildren(...CHANNELS.map((channel) => {
+      const dot = document.createElement("span");
+      dot.className = "upset-dot";
+      dot.dataset.active = row.keys.includes(channel.key) ? "true" : "false";
+      dot.style.background = row.keys.includes(channel.key)
+        ? `rgb(${channel.color.join(",")})`
+        : "#ffffff";
+      dot.title = channel.name;
+      return dot;
+    }));
+    item.append(sets, bar, count);
+    return item;
+  }));
 }
 
 function composeColor(weights, mode, alpha) {

@@ -12,6 +12,8 @@ const DEFAULT_DESTINATION_POINTS = [
   { x: 8, y: 12 }
 ];
 
+export const version = "0.1.1";
+
 const DEFAULT_THEME = {
   imageOverlay: "rgba(255, 255, 255, 0.38)",
   polygon: "#111827",
@@ -22,6 +24,8 @@ const DEFAULT_THEME = {
   tooltipText: "#ffffff",
   annotationFill: "rgba(17, 24, 39, 0.84)",
   annotationText: "#ffffff",
+  constraintFill: "rgba(8, 145, 178, 0.1)",
+  constraintStroke: "rgba(8, 145, 178, 0.82)",
   grid: "rgba(0, 145, 201, 0.42)",
   background: "#ffffff"
 };
@@ -66,10 +70,13 @@ export function createImageControlPoints(config = {}) {
   const segmentWidth = finiteOr(config.segmentWidth ?? config.strokeWidth, 2.5);
   const addPointOnDoubleClick = config.addPointOnDoubleClick !== false;
   const clampToImage = config.clampToImage !== false;
+  const constraintVisible = config.constraintVisible ?? config.showConstraint ?? true;
+  const movementConstraint = normalizeConstraint(config.constraint ?? config.movementConstraint, imageSize, clampToImage);
   const minPoints = finiteOr(config.minPoints, 0);
   const maxPoints = config.maxPoints == null ? Infinity : finiteOr(config.maxPoints, Infinity);
   const state = {
-    points: normalizePoints(config.value, DEFAULT_POINTS),
+    points: normalizePoints(config.value, DEFAULT_POINTS)
+      .map((point) => projectPercentPoint(point, movementConstraint, imageSize)),
     annotations: normalizeAnnotations(config.annotations),
     selectedIndex: -1,
     hoverIndex: -1,
@@ -80,6 +87,7 @@ export function createImageControlPoints(config = {}) {
     pointDisplay: configuredPointDisplay,
     pointRadius: configuredPointDisplay === "dots" ? dotRadius : radius,
     pointLabel: configuredPointDisplay === "dots" ? false : label,
+    constraint: movementConstraint,
     interaction: null,
     transform: initialTransform(imageSize, viewWidth, viewHeight, padding),
     drawFrame: null,
@@ -114,6 +122,9 @@ export function createImageControlPoints(config = {}) {
     }
     drawBackground(context, viewWidth, viewHeight, theme.background);
     context.globalCompositeOperation = "source-over";
+    if (constraintVisible) {
+      drawConstraint(context, state.constraint, state.transform, theme);
+    }
     drawPolygonAndPoints(
       context,
       state,
@@ -159,7 +170,7 @@ export function createImageControlPoints(config = {}) {
   function setValue(value, options = {}) {
     state.points.length = 0;
     for (const point of normalizePoints(value, [])) {
-      state.points.push(point);
+      state.points.push(projectPercentPoint(point, state.constraint, imageSize));
     }
     state.selectedIndex = state.points.length === 0
       ? -1
@@ -197,7 +208,7 @@ export function createImageControlPoints(config = {}) {
       next.y = pct.y;
     }
 
-    state.points.push(clampToImage ? clampPercentPoint(next) : next);
+    state.points.push(projectPercentPoint(next, state.constraint, imageSize));
     state.selectedIndex = state.points.length - 1;
     draw();
     if (!options.silent) {
@@ -288,6 +299,7 @@ export function createImageControlPoints(config = {}) {
   canvas.getAnnotations = getAnnotations;
   canvas.getPointsPx = getPointsPx;
   canvas.getTransform = () => ({ ...state.transform });
+  canvas.getConstraint = () => serializeConstraint(state.constraint, imageSize);
   canvas.setTransform = setTransform;
   canvas.resetTransform = resetTransform;
   canvas.redraw = draw;
@@ -316,6 +328,16 @@ export function createImageControlPoints(config = {}) {
     canvas.interactionMode = state.interactionMode;
     state.interaction = null;
     draw();
+    return canvas;
+  };
+  canvas.setConstraint = (value) => {
+    state.constraint = normalizeConstraint(value, imageSize, clampToImage);
+    const nextPoints = state.points.map((point) => projectPercentPoint(point, state.constraint, imageSize));
+    state.points.length = 0;
+    state.points.push(...nextPoints);
+    draw();
+    emitInput();
+    emitChange();
     return canvas;
   };
 
@@ -369,10 +391,7 @@ export function createImageControlPoints(config = {}) {
 
     if (state.interaction.type === "point") {
       const imagePoint = viewToImage(local, state.transform);
-      const percentPoint = pxToPct(imagePoint, imageSize);
-      const nextPoint = clampToImage
-        ? clampPercentPoint(percentPoint)
-        : percentPoint;
+      const nextPoint = pxToPct(projectImagePoint(imagePoint, state.constraint), imageSize);
       state.points[state.interaction.index] = {
         ...state.points[state.interaction.index],
         ...nextPoint
@@ -381,14 +400,14 @@ export function createImageControlPoints(config = {}) {
       requestDraw();
       emitInput();
     } else if (state.interaction.type === "shape") {
-      const nextPoints = translatedShapePoints(state.interaction, local, imageSize, clampToImage);
+      const nextPoints = translatedShapePoints(state.interaction, local, imageSize, state.constraint);
       state.points.length = 0;
       state.points.push(...nextPoints);
       canvas.value = state.points;
       requestDraw();
       emitInput();
     } else if (state.interaction.type === "scale") {
-      const nextPoints = scaledShapePoints(state.interaction, local, imageSize, clampToImage);
+      const nextPoints = scaledShapePoints(state.interaction, local, imageSize, state.constraint);
       state.points.length = 0;
       state.points.push(...nextPoints);
       canvas.value = state.points;
@@ -437,11 +456,11 @@ export function createImageControlPoints(config = {}) {
 
     const local = eventPoint(event, canvas, pixelRatio);
     const imagePoint = viewToImage(local, state.transform);
-    if (!pointWithinImage(imagePoint, imageSize) && !clampToImage) {
+    if (!pointWithinConstraint(imagePoint, state.constraint) && !clampToImage) {
       return;
     }
 
-    addPoint(clampImagePoint(imagePoint, imageSize), { percent: false });
+    addPoint(projectImagePoint(imagePoint, state.constraint), { percent: false });
     event.preventDefault();
   });
 
@@ -555,6 +574,8 @@ export function createWarpingWorkspace(config = {}) {
     padding: config.padding ?? 0.08,
     background: config.background,
     optimize: optimized,
+    constraint: config.sourceConstraint ?? config.constraint,
+    constraintVisible: config.constraintVisible,
     minPoints: config.minPoints ?? 4,
     maxPoints: config.maxPoints,
     theme: config.theme,
@@ -569,6 +590,8 @@ export function createWarpingWorkspace(config = {}) {
     padding: config.padding ?? 0.08,
     background: config.background,
     optimize: optimized,
+    constraint: config.destinationConstraint ?? config.constraint,
+    constraintVisible: config.constraintVisible,
     minPoints: config.minPoints ?? 4,
     maxPoints: config.maxPoints,
     theme: config.theme,
@@ -919,6 +942,7 @@ export const ImgCtrlPts = Object.freeze({
   invertHomography,
   pctToPx,
   pxToPct,
+  version,
   warpImageToCanvas
 });
 
@@ -976,6 +1000,34 @@ function drawBackground(context, width, height, color) {
   context.globalCompositeOperation = "destination-over";
   context.fillStyle = color;
   context.fillRect(0, 0, width, height);
+  context.restore();
+}
+
+function drawConstraint(context, constraint, transform, theme) {
+  if (constraint == null || constraint.type === "image" || constraint.points.length === 0) {
+    return;
+  }
+
+  const viewPoints = constraint.points.map((point) => imageToView(point, transform));
+
+  context.save();
+  context.lineWidth = 2;
+  context.strokeStyle = theme.constraintStroke;
+  context.fillStyle = theme.constraintFill;
+  context.setLineDash([8, 6]);
+  context.beginPath();
+  for (const [index, point] of viewPoints.entries()) {
+    if (index === 0) {
+      context.moveTo(point.x, point.y);
+    } else {
+      context.lineTo(point.x, point.y);
+    }
+  }
+  if (constraint.type === "polygon") {
+    context.closePath();
+    context.fill();
+  }
+  context.stroke();
   context.restore();
 }
 
@@ -1299,21 +1351,21 @@ function createScaleInteraction(local, index, points, imageSize, transform) {
   };
 }
 
-function translatedShapePoints(interaction, local, imageSize, clampToImage) {
+function translatedShapePoints(interaction, local, imageSize, constraint) {
   let dx = (local.x - interaction.x) / interaction.transform.k;
   let dy = (local.y - interaction.y) / interaction.transform.k;
 
-  if (clampToImage) {
+  if (constraint?.type === "image") {
     dx = clampPossibleDelta(dx, -interaction.bounds.minX, imageSize.width - interaction.bounds.maxX);
     dy = clampPossibleDelta(dy, -interaction.bounds.minY, imageSize.height - interaction.bounds.maxY);
   }
 
   return interaction.points.map((point, index) => {
     const imagePoint = interaction.imagePoints[index];
-    const percentPoint = pxToPct({
+    const percentPoint = pxToPct(projectImagePoint({
       x: imagePoint.x + dx,
       y: imagePoint.y + dy
-    }, imageSize);
+    }, constraint), imageSize);
 
     return {
       ...point,
@@ -1323,7 +1375,7 @@ function translatedShapePoints(interaction, local, imageSize, clampToImage) {
   });
 }
 
-function scaledShapePoints(interaction, local, imageSize, clampToImage) {
+function scaledShapePoints(interaction, local, imageSize, constraint) {
   if (interaction.handleDistance <= 1e-9) {
     return interaction.points.map((point) => ({ ...point }));
   }
@@ -1337,16 +1389,16 @@ function scaledShapePoints(interaction, local, imageSize, clampToImage) {
   }
 
   scale = Math.max(0, scale);
-  if (clampToImage && Number.isFinite(interaction.maxScale)) {
+  if (constraint?.type === "image" && Number.isFinite(interaction.maxScale)) {
     scale = Math.min(scale, Math.max(0, interaction.maxScale));
   }
 
   return interaction.points.map((point, index) => {
     const imagePoint = interaction.imagePoints[index];
-    const percentPoint = pxToPct({
+    const percentPoint = pxToPct(projectImagePoint({
       x: interaction.center.x + (imagePoint.x - interaction.center.x) * scale,
       y: interaction.center.y + (imagePoint.y - interaction.center.y) * scale
-    }, imageSize);
+    }, constraint), imageSize);
 
     return {
       ...point,
@@ -1416,6 +1468,49 @@ function pointToSegmentDistance(point, a, b) {
   return Math.hypot(point.x - (a.x + dx * t), point.y - (a.y + dy * t));
 }
 
+function nearestPointOnPolyline(point, points, closed = false) {
+  if (points.length === 0) {
+    return point;
+  }
+
+  if (points.length === 1) {
+    return { ...points[0] };
+  }
+
+  let bestPoint = points[0];
+  let bestDistance = Infinity;
+  const count = closed ? points.length : points.length - 1;
+
+  for (let index = 0; index < count; index += 1) {
+    const a = points[index];
+    const b = points[(index + 1) % points.length];
+    const candidate = closestPointOnSegment(point, a, b);
+    const distance = Math.hypot(point.x - candidate.x, point.y - candidate.y);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestPoint = candidate;
+    }
+  }
+
+  return bestPoint;
+}
+
+function closestPointOnSegment(point, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+
+  if (lengthSquared === 0) {
+    return { ...a };
+  }
+
+  const t = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared, 0, 1);
+  return {
+    x: a.x + dx * t,
+    y: a.y + dy * t
+  };
+}
+
 function clampPossibleDelta(delta, min, max) {
   if (min > max) {
     return delta;
@@ -1450,6 +1545,22 @@ function pointWithinImage(point, imageSize) {
   return point.x >= 0 && point.y >= 0 && point.x <= imageSize.width && point.y <= imageSize.height;
 }
 
+function pointWithinConstraint(point, constraint) {
+  if (constraint == null) {
+    return true;
+  }
+
+  if (constraint.type === "image") {
+    return pointWithinImage(point, constraint.imageSize);
+  }
+
+  if (constraint.type === "polygon") {
+    return pointInPolygonXY(point.x, point.y, constraint.points);
+  }
+
+  return pointWithinImage(point, constraint.imageSize);
+}
+
 function clampImagePoint(point, imageSize) {
   return {
     x: clamp(point.x, 0, imageSize.width),
@@ -1457,12 +1568,44 @@ function clampImagePoint(point, imageSize) {
   };
 }
 
-function clampPercentPoint(point) {
+function projectPercentPoint(point, constraint, imageSize) {
   return {
     ...point,
-    x: clamp(point.x, 0, 100),
-    y: clamp(point.y, 0, 100)
+    ...pxToPct(projectImagePoint(pctToPx(point, imageSize), constraint), imageSize)
   };
+}
+
+function projectImagePoint(point, constraint) {
+  if (constraint == null) {
+    return point;
+  }
+
+  if (constraint.type === "image") {
+    return clampImagePoint(point, constraint.imageSize);
+  }
+
+  if (constraint.type === "function") {
+    return normalizePoint(
+      constraint.project({ ...point }, {
+        imageSize: { ...constraint.imageSize },
+        constraint: serializeConstraint(constraint, constraint.imageSize)
+      }),
+      "constraint result"
+    );
+  }
+
+  if (constraint.type === "polygon") {
+    if (pointInPolygonXY(point.x, point.y, constraint.points)) {
+      return point;
+    }
+    return nearestPointOnPolyline(point, constraint.points, true);
+  }
+
+  if (constraint.type === "path") {
+    return nearestPointOnPolyline(point, constraint.points, constraint.closed);
+  }
+
+  return point;
 }
 
 function normalizeLabel(label) {
@@ -1649,6 +1792,123 @@ function normalizePoint(point, name) {
   }
 
   return { ...value, x, y };
+}
+
+function normalizeConstraint(value, imageSize, clampToImage) {
+  if (value == null) {
+    return clampToImage ? imageConstraint(imageSize) : null;
+  }
+
+  if (value === false || constraintTypeToken(value) === "none") {
+    return null;
+  }
+
+  if (value === true || constraintTypeToken(value) === "image") {
+    return imageConstraint(imageSize);
+  }
+
+  if (typeof value === "function") {
+    return {
+      type: "function",
+      imageSize,
+      points: [],
+      project: value
+    };
+  }
+
+  if (typeof value !== "object") {
+    throw new TypeError('constraint must be "image", false, a function, or an object.');
+  }
+
+  const type = constraintTypeToken(value.type ?? value.kind ?? value.mode ?? "polygon");
+  const units = String(value.units ?? value.unit ?? "percent").toLowerCase();
+
+  if (type === "image") {
+    return imageConstraint(imageSize);
+  }
+
+  if (["rect", "rectangle", "box", "bounds"].includes(type)) {
+    const x = finiteOr(value.x ?? value.left, 0);
+    const y = finiteOr(value.y ?? value.top, 0);
+    const width = finiteOr(value.width ?? value.w, 100);
+    const height = finiteOr(value.height ?? value.h, 100);
+    return {
+      type: "polygon",
+      imageSize,
+      points: constraintPoints([
+        { x, y },
+        { x: x + width, y },
+        { x: x + width, y: y + height },
+        { x, y: y + height }
+      ], imageSize, units)
+    };
+  }
+
+  if (["polygon", "shape", "region", "area"].includes(type)) {
+    const points = constraintPoints(value.points ?? value.value, imageSize, units);
+    if (points.length < 3) {
+      throw new TypeError("polygon constraint requires at least three points.");
+    }
+    return { type: "polygon", imageSize, points };
+  }
+
+  if (["path", "stroke", "polyline", "line"].includes(type)) {
+    const points = constraintPoints(value.points ?? value.path ?? value.stroke ?? value.value, imageSize, units);
+    if (points.length < 1) {
+      throw new TypeError("path constraint requires at least one point.");
+    }
+    return { type: "path", imageSize, points, closed: Boolean(value.closed) };
+  }
+
+  throw new TypeError('constraint type must be "image", "polygon", "rect", or "path".');
+}
+
+function serializeConstraint(constraint, imageSize) {
+  if (constraint == null) {
+    return null;
+  }
+
+  if (constraint.type === "image") {
+    return { type: "image" };
+  }
+
+  if (constraint.type === "function") {
+    return { type: "function" };
+  }
+
+  return {
+    type: constraint.type,
+    points: constraint.points.map((point) => pxToPct(point, imageSize)),
+    ...(constraint.type === "path" ? { closed: constraint.closed } : {})
+  };
+}
+
+function imageConstraint(imageSize) {
+  return {
+    type: "image",
+    imageSize,
+    points: [
+      { x: 0, y: 0 },
+      { x: imageSize.width, y: 0 },
+      { x: imageSize.width, y: imageSize.height },
+      { x: 0, y: imageSize.height }
+    ]
+  };
+}
+
+function constraintPoints(value, imageSize, units) {
+  const points = normalizePoints(value, []);
+  if (["px", "pixel", "pixels"].includes(units)) {
+    return points;
+  }
+  if (!["percent", "percentage", "%"].includes(units)) {
+    throw new TypeError('constraint units must be "percent" or "px".');
+  }
+  return points.map((point) => pctToPx(point, imageSize));
+}
+
+function constraintTypeToken(value) {
+  return String(value ?? "").toLowerCase().replace(/[\s_]+/g, "-");
 }
 
 function imageSizeFrom(imageOrSize) {

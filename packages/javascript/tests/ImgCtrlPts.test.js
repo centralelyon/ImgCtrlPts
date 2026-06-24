@@ -14,6 +14,7 @@ import {
   invertHomography,
   pctToPx,
   pxToPct,
+  version,
   warpImageToCanvas
 } from "../ImgCtrlPts.js";
 import ImgCtrlPtsAlias, { ImgCtrlPts as ImgCtrlPtsNamedAlias } from "../img-control-points.js";
@@ -23,6 +24,8 @@ test("exports Observable-compatible aliases", () => {
   assert.equal(ImgCtrlPtsAlias, ImgCtrlPts);
   assert.equal(ImgCtrlPtsNamedAlias, ImgCtrlPts);
   assert.equal(ImgCtrlPts.createImageControlPoints, createImageControlPoints);
+  assert.equal(ImgCtrlPts.version, version);
+  assert.equal(version, "0.1.1");
   assert.equal(drawBoxOnImage, createImageControlPoints);
   assert.equal(typeof createWarpingWorkspace, "function");
   assert.equal(typeof warpImageToCanvas, "function");

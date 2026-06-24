@@ -1,207 +1,116 @@
 import ImgCtrlPts from "../../packages/javascript/ImgCtrlPts.js";
 
+const DEFAULT_URL = "https://upload.wikimedia.org/wikipedia/commons/c/c3/Chess_board_opening_staunton.jpg";
 const SOURCE_POINTS = [
-  { x: 12.3, y: 79.8 },
-  { x: 87.7, y: 83.3 },
-  { x: 70.3, y: 18 },
-  { x: 29.7, y: 15.2 }
+  { x: 7, y: 90 },
+  { x: 95, y: 77 },
+  { x: 77, y: 13 },
+  { x: 18, y: 17 }
 ];
-
 const DESTINATION_POINTS = [
-  { x: 10, y: 86.7 },
-  { x: 90, y: 86.7 },
-  { x: 90, y: 13.3 },
-  { x: 10, y: 13.3 }
+  { x: 12, y: 88 },
+  { x: 88, y: 88 },
+  { x: 88, y: 12 },
+  { x: 12, y: 12 }
 ];
 
-const SOURCE_ACCENTS = ["#f4d35e", "#65a30d", "#7c3aed", "#ef4444"];
-const sourceTemplate = await textFromUrl("../assets/source.svg");
 const app = document.querySelector("#app");
 const output = document.querySelector("#value");
-const finalCanvas = document.querySelector("#finalWarping");
-const calibrationSelect = document.querySelector("#calibrationSelect");
-const addPointButton = document.querySelector("#addPointPair");
-const removePointButton = document.querySelector("#removePointPair");
-const addCanvasButton = document.querySelector("#addCalibration");
-const removeCanvasButton = document.querySelector("#removeCalibration");
-const referenceImage = await imageFromUrl("../assets/destination.svg");
-const layerCanvas = document.createElement("canvas");
-const pairs = [];
-let activePair = null;
-let renderFrame = null;
+const imageUrl = document.querySelector("#imageUrl");
+const imageFile = document.querySelector("#imageFile");
+const loadUrl = document.querySelector("#loadUrl");
+const reset = document.querySelector("#reset");
+const referenceImage = await imageFromSvg(chessboardSvg());
 
-addPointButton.addEventListener("click", () => {
-  activePair?.workspace.addPointPair();
-  renderAll();
+let workspace = null;
+let sourceUrl = DEFAULT_URL;
+let objectUrl = null;
+
+imageUrl.value = DEFAULT_URL;
+loadUrl.addEventListener("click", () => loadSource(imageUrl.value.trim() || DEFAULT_URL));
+imageUrl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    loadSource(imageUrl.value.trim() || DEFAULT_URL);
+  }
 });
-
-removePointButton.addEventListener("click", () => {
-  activePair?.workspace.removePointPair();
-  renderAll();
-});
-
-calibrationSelect.addEventListener("change", () => {
-  setActivePair(pairs[Number(calibrationSelect.value)]);
-  renderAll();
-});
-
-addCanvasButton.addEventListener("click", async () => {
-  await addCanvasPair();
-  renderAll();
-});
-
-removeCanvasButton.addEventListener("click", () => {
-  if (pairs.length <= 1 || activePair == null) {
+imageFile.addEventListener("change", () => {
+  const [file] = imageFile.files ?? [];
+  if (file == null) {
     return;
   }
-
-  const index = pairs.indexOf(activePair);
-  activePair.workspace.remove();
-  pairs.splice(index, 1);
-  syncCalibrationSelect();
-  setActivePair(pairs[Math.max(0, index - 1)]);
-  renderAll();
+  if (objectUrl != null) {
+    URL.revokeObjectURL(objectUrl);
+  }
+  objectUrl = URL.createObjectURL(file);
+  loadSource(objectUrl, { label: file.name });
+});
+reset.addEventListener("click", () => {
+  imageUrl.value = DEFAULT_URL;
+  imageFile.value = "";
+  loadSource(DEFAULT_URL);
 });
 
-await addCanvasPair();
-renderAll();
+await loadSource(DEFAULT_URL);
 
-async function addCanvasPair() {
-  const index = pairs.length;
-  const sourceImage = await imageFromSvg(sourceSvg(index));
-  const workspace = ImgCtrlPts.createWarpingWorkspace({
+async function loadSource(url, options = {}) {
+  output.textContent = JSON.stringify({ loading: options.label ?? url }, null, 2);
+  let sourceImage;
+  try {
+    sourceImage = await imageFromUrl(url);
+  } catch (error) {
+    output.textContent = JSON.stringify({
+      error: error.message,
+      image: options.label ?? url
+    }, null, 2);
+    return;
+  }
+  sourceUrl = options.label ?? url;
+
+  workspace?.remove();
+  workspace = ImgCtrlPts.createWarpingWorkspace({
     sourceImage,
     referenceImage,
     width: 360,
     sourcePoints: SOURCE_POINTS,
     destinationPoints: DESTINATION_POINTS,
-    alpha: 0.78,
+    alpha: 0.82,
     background: true,
     optimize: true,
     minPoints: 4
   });
-  const pair = { workspace, sourceImage };
-
-  workspace.addEventListener("pointerdown", () => setActivePair(pair));
-  workspace.addEventListener("focusin", () => setActivePair(pair));
-  workspace.addEventListener("input", scheduleRender);
-  app.append(workspace);
-  pairs.push(pair);
-  syncCalibrationSelect();
-  setActivePair(pair);
-
-  return pair;
-}
-
-function setActivePair(pair) {
-  activePair = pair;
-  for (const item of pairs) {
-    item.workspace.dataset.active = item === pair ? "true" : "false";
-  }
-  calibrationSelect.value = String(Math.max(0, pairs.indexOf(pair)));
-  syncButtons();
-}
-
-function syncCalibrationSelect() {
-  calibrationSelect.replaceChildren(...pairs.map((pair, index) => {
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = `Canvas ${index + 1}`;
-    return option;
-  }));
-}
-
-function scheduleRender() {
-  if (renderFrame == null) {
-    renderFrame = requestAnimationFrame(() => {
-      renderFrame = null;
-      renderAll();
-    });
-  }
-}
-
-function renderAll() {
-  renderFinalWarp();
+  workspace.addEventListener("input", renderValue);
+  app.replaceChildren(workspace);
   renderValue();
-  syncButtons();
-}
-
-function renderFinalWarp() {
-  const referenceWidth = referenceImage.naturalWidth || referenceImage.width;
-  const referenceHeight = referenceImage.naturalHeight || referenceImage.height;
-  const displayWidth = Math.min(760, referenceWidth);
-  const scale = displayWidth / referenceWidth;
-  const finalSize = {
-    width: Math.max(1, Math.round(referenceWidth * scale)),
-    height: Math.max(1, Math.round(referenceHeight * scale))
-  };
-  const context = finalCanvas.getContext("2d");
-
-  finalCanvas.width = finalSize.width;
-  finalCanvas.height = finalSize.height;
-  finalCanvas.style.width = `${displayWidth}px`;
-  finalCanvas.style.maxWidth = "100%";
-  context.clearRect(0, 0, finalSize.width, finalSize.height);
-  context.drawImage(referenceImage, 0, 0, finalSize.width, finalSize.height);
-
-  for (const pair of pairs) {
-    const value = pair.workspace.value;
-    const count = Math.min(value.sourcePointsPx.length, value.destinationPointsPx.length);
-    if (count < 4) {
-      continue;
-    }
-
-    const layer = ImgCtrlPts.warpImageToCanvas({
-      sourceImage: pair.sourceImage,
-      destinationSize: finalSize,
-      sourcePoints: value.sourcePointsPx.slice(0, count),
-      destinationPoints: value.destinationPointsPx.slice(0, count).map((point) => ({
-        x: point.x * scale,
-        y: point.y * scale
-      })),
-      canvas: layerCanvas,
-      alpha: 0.56,
-      optimize: true,
-      sampling: "nearest"
-    });
-    context.drawImage(layer, 0, 0);
-  }
 }
 
 function renderValue() {
+  const value = workspace.value;
   output.textContent = JSON.stringify({
-    calibrations: pairs.map((pair, index) => {
-      const value = pair.workspace.value;
-      return {
-        id: index + 1,
-        sourcePoints: roundPoints(value.sourcePoints),
-        destinationPoints: roundPoints(value.destinationPoints),
-        homography: value.homography?.map((row) => row.map((number) => Number(number.toFixed(6))))
-      };
-    })
+    image: sourceUrl,
+    sourcePoints: roundPoints(value.sourcePoints),
+    destinationPoints: roundPoints(value.destinationPoints),
+    homography: value.homography?.map((row) => row.map((number) => Number(number.toFixed(6))))
   }, null, 2);
 }
 
-function syncButtons() {
-  const sourceCount = activePair?.workspace.controls.source.value.length ?? 0;
-  removePointButton.disabled = sourceCount <= 4;
-  removeCanvasButton.disabled = pairs.length <= 1;
-}
+function chessboardSvg() {
+  const size = 720;
+  const margin = 72;
+  const boardSize = size - margin * 2;
+  const cell = boardSize / 8;
+  const cells = [];
 
-function sourceSvg(index) {
-  const accent = SOURCE_ACCENTS[index % SOURCE_ACCENTS.length];
-  return sourceTemplate
-    .replace("#f4d35e", accent)
-    .replace(">source<", `>source ${index + 1}<`);
-}
+  for (let row = 0; row < 8; row += 1) {
+    for (let col = 0; col < 8; col += 1) {
+      cells.push(`<rect x="${margin + col * cell}" y="${margin + row * cell}" width="${cell}" height="${cell}" fill="${(row + col) % 2 === 0 ? "#f8fafc" : "#0f172a"}"/>`);
+    }
+  }
 
-function imageFromSvg(svg) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Failed to load example image."));
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  <rect width="${size}" height="${size}" fill="#d8dde7"/>
+  <rect x="${margin}" y="${margin}" width="${boardSize}" height="${boardSize}" fill="#ffffff" stroke="#172033" stroke-width="8"/>
+  ${cells.join("")}
+</svg>`;
 }
 
 function imageFromUrl(url) {
@@ -214,12 +123,13 @@ function imageFromUrl(url) {
   });
 }
 
-async function textFromUrl(url) {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to load ${url}: ${response.status}`);
-  }
-  return response.text();
+function imageFromSvg(svg) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Failed to load reference image."));
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  });
 }
 
 function roundPoints(points) {

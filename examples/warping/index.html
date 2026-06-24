@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ImgCtrlPts Warping</title>
+    <title>ImgCtrlPts Image Warping</title>
     <style>
       :root {
         color-scheme: light;
@@ -30,15 +30,15 @@
       }
 
       .toolbar {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(220px, 1fr) auto auto auto;
         gap: 8px;
         align-items: center;
         margin-bottom: 14px;
       }
 
-      .toolbar select,
-      .toolbar button {
+      input,
+      button {
         block-size: 36px;
         border: 1px solid #c7ceda;
         border-radius: 6px;
@@ -47,24 +47,23 @@
         font: 700 13px/1 system-ui, sans-serif;
       }
 
-      .toolbar select {
-        min-inline-size: 132px;
-        padding-inline: 10px 30px;
+      input[type="url"] {
+        min-inline-size: 0;
+        padding-inline: 10px;
       }
 
-      .toolbar button {
-        min-inline-size: 42px;
+      input[type="file"] {
+        padding: 7px 10px;
+      }
+
+      button {
         padding-inline: 12px;
         cursor: pointer;
       }
 
-      .toolbar button:hover {
+      button:hover,
+      input:hover {
         background: #eef2f7;
-      }
-
-      .toolbar button:disabled {
-        cursor: not-allowed;
-        opacity: 0.45;
       }
 
       #app {
@@ -82,26 +81,6 @@
         box-shadow: 0 1px 2px rgba(23, 32, 51, 0.06);
       }
 
-      .ImgCtrlPts-workspace[data-active="true"] > div {
-        border-color: #0891b2;
-        box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.14);
-      }
-
-      .final-panel {
-        margin-top: 16px;
-        border: 1px solid #d8dde7;
-        background: #ffffff;
-        border-radius: 8px;
-        overflow: hidden;
-        box-shadow: 0 1px 2px rgba(23, 32, 51, 0.06);
-      }
-
-      #finalWarping {
-        display: block;
-        width: min(540px, 100%);
-        max-width: 100%;
-      }
-
       output {
         display: block;
         margin-top: 18px;
@@ -114,22 +93,24 @@
         overflow-x: auto;
         white-space: pre;
       }
+
+      @media (max-width: 760px) {
+        .toolbar {
+          grid-template-columns: 1fr;
+        }
+      }
     </style>
   </head>
   <body>
     <main>
-      <h1>ImgCtrlPts Warping</h1>
-      <div class="toolbar" aria-label="Warping tools">
-        <select id="calibrationSelect" aria-label="Calibration"></select>
-        <button id="addPointPair" type="button" title="Add control point pair" aria-label="Add control point pair">Point +</button>
-        <button id="removePointPair" type="button" title="Remove control point pair" aria-label="Remove control point pair">Point -</button>
-        <button id="addCalibration" type="button" title="Add source and destination canvases" aria-label="Add source and destination canvases">Canvas +</button>
-        <button id="removeCalibration" type="button" title="Remove source and destination canvases" aria-label="Remove source and destination canvases">Canvas -</button>
+      <h1>ImgCtrlPts Image Warping</h1>
+      <div class="toolbar" aria-label="Image source">
+        <input id="imageUrl" type="url" aria-label="Image URL">
+        <button id="loadUrl" type="button">Load URL</button>
+        <input id="imageFile" type="file" accept="image/*" aria-label="Upload image">
+        <button id="reset" type="button">Reset</button>
       </div>
       <div id="app"></div>
-      <div class="final-panel">
-        <canvas id="finalWarping" aria-label="Final composite warping"></canvas>
-      </div>
       <output id="value"></output>
     </main>
     <script type="module" src="./main.js"></script>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ImgCtrlPts Swimming Pool</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f6f7f9;
+        color: #172033;
+      }
+
+      body {
+        margin: 0;
+      }
+
+      main {
+        width: min(1180px, calc(100vw - 32px));
+        margin: 0 auto;
+        padding: 24px 0 32px;
+      }
+
+      h1 {
+        margin: 0 0 18px;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: 0;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+
+      .toolbar select,
+      .toolbar button {
+        block-size: 36px;
+        border: 1px solid #c7ceda;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #172033;
+        font: 700 13px/1 system-ui, sans-serif;
+      }
+
+      .toolbar select {
+        min-inline-size: 132px;
+        padding-inline: 10px 30px;
+      }
+
+      .toolbar button {
+        min-inline-size: 42px;
+        padding-inline: 12px;
+        cursor: pointer;
+      }
+
+      .toolbar button:hover {
+        background: #eef2f7;
+      }
+
+      .toolbar button:disabled {
+        cursor: not-allowed;
+        opacity: 0.45;
+      }
+
+      #app {
+        min-height: 360px;
+        display: grid;
+        gap: 16px;
+      }
+
+      .ImgCtrlPts-workspace > div,
+      .img-control-points-workspace > div {
+        border: 1px solid #d8dde7;
+        background: #ffffff;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 1px 2px rgba(23, 32, 51, 0.06);
+      }
+
+      .ImgCtrlPts-workspace[data-active="true"] > div {
+        border-color: #0891b2;
+        box-shadow: 0 0 0 2px rgba(8, 145, 178, 0.14);
+      }
+
+      .final-panel {
+        margin-top: 16px;
+        border: 1px solid #d8dde7;
+        background: #ffffff;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 1px 2px rgba(23, 32, 51, 0.06);
+      }
+
+      #finalWarping {
+        display: block;
+        width: min(540px, 100%);
+        max-width: 100%;
+      }
+
+      output {
+        display: block;
+        margin-top: 18px;
+        padding: 12px;
+        border: 1px solid #d8dde7;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #344054;
+        font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        overflow-x: auto;
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ImgCtrlPts Swimming Pool</h1>
+      <div class="toolbar" aria-label="Swimming pool calibration tools">
+        <select id="calibrationSelect" aria-label="Calibration"></select>
+        <button id="addPointPair" type="button" title="Add control point pair" aria-label="Add control point pair">Point +</button>
+        <button id="removePointPair" type="button" title="Remove control point pair" aria-label="Remove control point pair">Point -</button>
+        <button id="addCalibration" type="button" title="Add source and destination canvases" aria-label="Add source and destination canvases">Canvas +</button>
+        <button id="removeCalibration" type="button" title="Remove source and destination canvases" aria-label="Remove source and destination canvases">Canvas -</button>
+      </div>
+      <div id="app"></div>
+      <div class="final-panel">
+        <canvas id="finalWarping" aria-label="Final swimming pool composite"></canvas>
+      </div>
+      <output id="value"></output>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

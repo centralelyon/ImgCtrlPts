@@ -11,5 +11,6 @@ export {
   invertHomography,
   pctToPx,
   pxToPct,
+  version,
   warpImageToCanvas
 } from "../ImgCtrlPts.js";

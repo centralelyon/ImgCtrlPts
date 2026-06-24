@@ -101,6 +101,48 @@
         padding: 12px;
       }
 
+      .upset {
+        display: grid;
+        gap: 10px;
+      }
+
+      .upset-row {
+        display: grid;
+        grid-template-columns: 82px 1fr 72px;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .upset-sets {
+        display: grid;
+        grid-template-columns: repeat(4, 18px);
+        gap: 5px;
+      }
+
+      .upset-dot {
+        inline-size: 18px;
+        block-size: 18px;
+        border: 1px solid #c7ceda;
+        border-radius: 50%;
+        background: #ffffff;
+      }
+
+      .upset-dot[data-active="true"] {
+        border-color: #172033;
+      }
+
+      .upset-bar {
+        block-size: 18px;
+        border-radius: 4px;
+        background: #0f766e;
+      }
+
+      .upset-count {
+        color: #344054;
+        font: 700 12px/1 system-ui, sans-serif;
+        text-align: right;
+      }
+
       canvas {
         display: block;
         max-width: 100%;
@@ -153,6 +195,12 @@
           <header>Composed color field</header>
           <div class="panel-body">
             <canvas id="compositionCanvas" width="800" height="520" aria-label="Composed color field"></canvas>
+          </div>
+        </section>
+        <section class="panel">
+          <header>Set intersections</header>
+          <div class="panel-body">
+            <div id="upsetPlot" class="upset" aria-label="Upset plot of color field intersections"></div>
           </div>
         </section>
       </div>
