@@ -1,8 +1,7 @@
 {
   "name": "imgctrlpts-monorepo",
-  "version": "0.1.1",
   "private": true,
-  "description": "ImgCtrlPts image control point and image warping helpers.",
+  "description": "Browser module for pan/zoom image viewing with editable control points and annotations.",
   "type": "module",
   "workspaces": [
     "packages/javascript"

@@ -1,3 +1,5 @@
+import packageJson from "./package.json" with { type: "json" };
+
 const DEFAULT_POINTS = [
   { x: 20, y: 10 },
   { x: 80, y: 10 },
@@ -12,7 +14,7 @@ const DEFAULT_DESTINATION_POINTS = [
   { x: 8, y: 12 }
 ];
 
-export const version = "0.1.1";
+export const version = packageJson.version;
 
 const DEFAULT_THEME = {
   imageOverlay: "rgba(255, 255, 255, 0.38)",
