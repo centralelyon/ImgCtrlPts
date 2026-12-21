@@ -745,7 +745,7 @@ export function warpImageToCanvas(options = {}) {
   const destinationSize = options.destinationSize != null
     ? imageSizeFrom(options.destinationSize)
     : referenceImage == null
-      ? imageSizeFrom(options.size)
+      ? (options.size == null ? sourceSize : imageSizeFrom(options.size))
       : imageSizeFrom(referenceImage);
   const sourcePoints = normalizePoints(options.sourcePoints, []);
   const destinationPoints = normalizePoints(options.destinationPoints, []);
