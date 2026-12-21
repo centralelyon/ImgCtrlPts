@@ -1,6 +1,6 @@
 {
   "name": "imgctrlpts",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Browser module for pan/zoom image viewing with editable control points and annotations.",
   "type": "module",
   "main": "./ImgCtrlPts.js",
