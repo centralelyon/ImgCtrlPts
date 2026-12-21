@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -19,13 +20,17 @@ import {
 } from "../ImgCtrlPts.js";
 import ImgCtrlPtsAlias, { ImgCtrlPts as ImgCtrlPtsNamedAlias } from "../img-control-points.js";
 
+const packageVersion = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8")
+).version;
+
 test("exports Observable-compatible aliases", () => {
   assert.equal(ImgCtrlPtsDefault, ImgCtrlPts);
   assert.equal(ImgCtrlPtsAlias, ImgCtrlPts);
   assert.equal(ImgCtrlPtsNamedAlias, ImgCtrlPts);
   assert.equal(ImgCtrlPts.createImageControlPoints, createImageControlPoints);
   assert.equal(ImgCtrlPts.version, version);
-  assert.equal(version, "0.1.1");
+  assert.equal(version, packageVersion);
   assert.equal(drawBoxOnImage, createImageControlPoints);
   assert.equal(typeof createWarpingWorkspace, "function");
   assert.equal(typeof warpImageToCanvas, "function");
@@ -111,6 +116,79 @@ test("browser-only APIs report a clear error outside the browser", () => {
     () => warpImageToCanvas({ sourceImage: { width: 1, height: 1 } }),
     /requires a browser document/
   );
+  assert.throws(
+    () => createWarpingWorkspace({ sourceImage: { width: 1, height: 1 } }),
+    /requires a browser document/
+  );
+});
+
+test("pct/px conversions support arrays and validate inputs", () => {
+  const size = { width: 200, height: 100 };
+  assert.deepEqual(pctToPx({ x: 0, y: 100 }, size), { x: 0, y: 100 });
+  assert.deepEqual(pxToPct([{ x: 100, y: 25 }, { x: 0, y: 0 }], size), [
+    { x: 50, y: 25 },
+    { x: 0, y: 0 }
+  ]);
+  assert.throws(() => pctToPx({ x: 1, y: 2 }, {}), /image width/);
+  assert.throws(() => pxToPct({ x: "a", y: 2 }, size), /finite x and y/);
+});
+
+test("intrinsic size supports natural/video sizes and rejects invalid values", () => {
+  assert.equal(intrinsicWidth({ naturalWidth: 320, naturalHeight: 240 }), 320);
+  assert.equal(intrinsicHeight({ videoWidth: 1920, videoHeight: 1080 }), 1080);
+  assert.equal(intrinsicWidth({ width: 500, height: 250 }), 500);
+  assert.throws(() => intrinsicWidth({ width: 0, height: 10 }), /image width/);
+  assert.throws(() => intrinsicHeight({}), /image width and height/);
+});
+
+test("computeHomography uses extra correspondences (least squares)", () => {
+  const source = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 10 },
+    { x: 0, y: 10 },
+    { x: 5, y: 5 }
+  ];
+  const destination = source.map((point) => ({ x: point.x + 3, y: point.y - 2 }));
+  const matrix = computeHomography(source, destination);
+  for (const point of source) {
+    assertPointAlmostEqual(applyHomography(matrix, point), { x: point.x + 3, y: point.y - 2 }, 1e-7);
+  }
+});
+
+test("computeHomography rejects mismatched/invalid point pairs", () => {
+  const quad = [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+    { x: 1, y: 1 },
+    { x: 0, y: 1 }
+  ];
+  assert.throws(() => computeHomography(quad, quad.slice(0, 3)), /at least four/);
+  assert.throws(() => computeHomography([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }], quad), /rank-deficient|singular|solve/i);
+});
+
+test("applyHomography and invertHomography validate matrix errors", () => {
+  const matrix = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1]
+  ];
+  assert.deepEqual(applyHomography(matrix, { x: 4, y: 5 }), { x: 4, y: 5 });
+
+  const singular = [
+    [1, 2, 3],
+    [2, 4, 6],
+    [0, 0, 1]
+  ];
+  assert.throws(() => invertHomography(singular), /singular/);
+  assert.throws(() => applyHomography([[1, 0], [0, 1]], { x: 1, y: 2 }), /3x3 matrix/);
+
+  const atInfinity = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [1, 0, -1]
+  ];
+  assert.throws(() => applyHomography(atInfinity, { x: 1, y: 2 }), /zero homogeneous/);
 });
 
 function assertPointAlmostEqual(actual, expected, epsilon = 1e-9) {
